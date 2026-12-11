@@ -42,3 +42,10 @@ These decisions are frozen unless the product owner explicitly changes them.
 - Supabase project and production redirect URLs.
 - Whether infrastructure-owner confidentiality is required beyond normal application access controls.
 - Final licensed/commissioned 3D Santa, sleigh and village assets.
+
+## Phase 01 foundation decisions
+
+- **Package manager:** `npm` with committed `package-lock.json` and `npm ci` in CI.
+- **Routing:** `HashRouter` from `react-router-dom` to support root and nested routes on GitHub Pages without server rewrite rules.
+- **Vite base path:** Configurable via `VITE_BASE_PATH` (defaults to `/` for local development and tests; set to `/christ-mom-child-game/` in CI/GitHub Pages production builds).
+- **Quality tooling:** Prettier, ESLint (strict TypeScript + React Hooks + `jsx-a11y`), `tsc -b --noEmit`, and Vitest + Testing Library (`jsdom`).

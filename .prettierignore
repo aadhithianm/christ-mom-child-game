@@ -1,0 +1,9 @@
+dist/
+coverage/
+node_modules/
+package-lock.json
+docs/
+AGENTS.md
+FILE_INDEX.md
+README.md
+.github/copilot-instructions.md
