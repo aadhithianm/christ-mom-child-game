@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type SyntheticEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { PageContainer, StudentShell } from '../components/layout';
 import {
@@ -24,7 +24,7 @@ export function RegisterPage() {
   const [regNoError, setRegNoError] = useState<string | undefined>(undefined);
   const [emailError, setEmailError] = useState<string | undefined>(undefined);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmedRegNo = regNo.trim();
     const trimmedEmail = email.trim();

@@ -26,6 +26,10 @@ describe('Application routes and security invariants', () => {
       '#main-content',
     );
     expect(screen.getByRole('banner')).toBeInTheDocument();
+    const navToggle = screen.queryByRole('button', { expanded: false });
+    if (navToggle) {
+      await user.click(navToggle);
+    }
     expect(screen.getAllByRole('navigation').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('main')).toBeInTheDocument();
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
@@ -114,7 +118,7 @@ describe('Application routes and security invariants', () => {
     expect(screen.getByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
     expect(screen.getByRole('main')).toBeInTheDocument();
 
-    const text = container.textContent ?? '';
+    const text = container.textContent;
     expect(text).not.toMatch(/assigned mom|assigned child|mom -> child|export assignments/i);
     expect(
       screen.queryByRole('columnheader', { name: /mom|child|pairing/i }),

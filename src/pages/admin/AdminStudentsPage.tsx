@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type SyntheticEvent } from 'react';
 import { AdminShell, PageContainer } from '../../components/layout';
 import { Alert, Button, Card, Input, StatePanel, StatusBadge } from '../../components/ui';
 import {
@@ -47,7 +47,7 @@ export function AdminStudentsPage() {
   const safePage = Math.min(page, totalPages);
   const pageRows = filteredStudents.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
-  function handleCorrectionSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleCorrectionSubmit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedStudent) {
       return;

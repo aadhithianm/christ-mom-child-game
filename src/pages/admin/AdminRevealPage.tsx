@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type SyntheticEvent } from 'react';
 import { AdminShell, PageContainer } from '../../components/layout';
 import { Alert, Button, Card, Input, StatusBadge } from '../../components/ui';
 import { EVENT_CONFIG_FIXTURE, NON_PRODUCTION_FIXTURE_NOTICE } from '../../fixtures/eventFixtures';
@@ -13,7 +13,7 @@ export function AdminRevealPage() {
   const [confirmManualOpen, setConfirmManualOpen] = useState(false);
   const [scheduleFeedback, setScheduleFeedback] = useState<string | null>(null);
 
-  function handleSaveSchedule(event: FormEvent<HTMLFormElement>) {
+  function handleSaveSchedule(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     setScheduleFeedback(
       `Scheduled reveal saved for ${revealDate} ${revealTime} (${timezone}). Stored in UTC on the backend.`,
