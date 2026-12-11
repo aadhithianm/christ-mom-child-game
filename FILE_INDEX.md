@@ -1,0 +1,28 @@
+# File Index
+
+- `.github/copilot-instructions.md`
+- `AGENTS.md`
+- `README.md`
+- `docs/ANTI_SLOP_STANDARD.md`
+- `docs/ARCHITECTURE.md`
+- `docs/DECISIONS.md`
+- `docs/DESIGN_SYSTEM.md`
+- `docs/GITHUB_AUTOPUBLISH.md`
+- `docs/IMPLEMENTATION_ROADMAP.md`
+- `docs/PRODUCT_BRIEF.md`
+- `docs/SECURITY.md`
+- `docs/TESTING_AND_ACCEPTANCE.md`
+- `docs/THREE_JS_WORLD.md`
+- `docs/UX_SPEC.md`
+- `docs/phases/PHASE_01_FOUNDATION.md`
+- `docs/phases/PHASE_02_DESIGN_SYSTEM.md`
+- `docs/phases/PHASE_03_VILLAGE_SCENE.md`
+- `docs/phases/PHASE_04_REGISTRATION.md`
+- `docs/phases/PHASE_05_STUDENT_AUTH.md`
+- `docs/phases/PHASE_06_ADMIN.md`
+- `docs/phases/PHASE_07_ASSIGNMENTS.md`
+- `docs/phases/PHASE_08_REVEAL.md`
+- `docs/phases/PHASE_09_HARDENING.md`
+- `docs/prompts/DESIGN_CRITIQUE_PROMPT.md`
+- `docs/prompts/MASTER_ORCHESTRATOR_PROMPT.md`
+- `docs/prompts/PHASE_EXECUTION_PROMPT.md`

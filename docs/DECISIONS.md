@@ -1,0 +1,44 @@
+# Product and Engineering Decisions
+
+These decisions are frozen unless the product owner explicitly changes them.
+
+| Decision | Current choice |
+|---|---|
+| Product | Christmas Child student Secret Santa experience |
+| Registration fields | Registration number and email only |
+| Student name | Obtained from preloaded seed data |
+| Registration lock | Locked after successful registration |
+| Student email edits | Not allowed |
+| Admin email correction | New email verification required; audited |
+| Authentication | Supabase magic link |
+| Assignment | Random one-to-one circular permutation |
+| Self assignment | Prohibited |
+| Participant minimum | At least two eligible verified participants |
+| Assignment generation | Atomic backend/database transaction |
+| Participant freeze | Required before generation |
+| Assignment lock | Required before reveal |
+| Reveal activation | Scheduled automatic and manual override |
+| Activation behaviour | Same idempotent backend operation |
+| Reveal email recipients | All successfully registered and email-verified students |
+| Reveal email content | Secure link only; no child identity |
+| Reminder emails | None |
+| Student reveal access | Own assigned child's name and registration number only |
+| Student Mom visibility | Never before official gift exchange |
+| Admin assignment visibility | No mapping in admin application |
+| Failed notification | Retry; reveal remains active |
+| Time handling | Store UTC, display configured IANA timezone |
+| Frontend hosting | GitHub Pages |
+| Backend | Supabase |
+| 3D | Three.js through React Three Fiber; selected routes only |
+| Narrative | Santa travels in sleigh and delivers contextual messages |
+| Git publishing | Push each completed phase to a feature branch; human review before merge |
+
+## Decisions requiring explicit product-owner input
+
+- Final event name/branding beyond “Christmas Child”.
+- Actual event dates and reveal timestamp.
+- Final student seed-data import format.
+- Email provider and sender domain.
+- Supabase project and production redirect URLs.
+- Whether infrastructure-owner confidentiality is required beyond normal application access controls.
+- Final licensed/commissioned 3D Santa, sleigh and village assets.
