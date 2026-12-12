@@ -10,6 +10,7 @@ Apply all SQL migrations in chronological order using either:
   1. `supabase/migrations/202612120001_phase04_registration_schema.sql`
   2. `supabase/migrations/202612120002_phase05_student_profile_rpc.sql`
   3. `supabase/migrations/202612120003_phase06_admin_schema.sql`
+  4. `supabase/migrations/202612120004_phase07_assignments_schema.sql`
 - **Supabase CLI:** `supabase db push` after linking your project.
 
 This creates:

@@ -427,3 +427,165 @@ export async function fetchAdminAuditLogs(params: {
     })),
   };
 }
+
+export interface AdminAssignmentStatus {
+  participantsFrozen: boolean;
+  participantsFrozenAt: string | null;
+  eligibleVerifiedCount: number;
+  minimumRequired: number;
+  assignmentsGenerated: boolean;
+  assignmentsGeneratedAt: string | null;
+  assignmentsValidated: boolean;
+  assignmentsValidatedAt: string | null;
+  assignmentsLocked: boolean;
+  assignmentsLockedAt: string | null;
+  assignmentCount: number;
+  revealActivatedAt: string | null;
+}
+
+export async function fetchAdminAssignmentStatus(): Promise<AdminAssignmentStatus> {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error('Supabase client is not configured.');
+  }
+
+  const rpcResult = (await client.rpc('admin_get_assignment_status')) as {
+    data: unknown;
+    error: { message: string } | null;
+  };
+
+  if (rpcResult.error || !Array.isArray(rpcResult.data) || rpcResult.data.length === 0) {
+    throw new Error(rpcResult.error?.message ?? 'Unable to load assignment lifecycle status.');
+  }
+
+  const row = rpcResult.data[0] as {
+    participants_frozen: boolean;
+    participants_frozen_at: string | null;
+    eligible_verified_count: number;
+    minimum_required: number;
+    assignments_generated: boolean;
+    assignments_generated_at: string | null;
+    assignments_validated: boolean;
+    assignments_validated_at: string | null;
+    assignments_locked: boolean;
+    assignments_locked_at: string | null;
+    assignment_count: number;
+    reveal_activated_at: string | null;
+  };
+
+  return {
+    participantsFrozen: row.participants_frozen,
+    participantsFrozenAt: row.participants_frozen_at,
+    eligibleVerifiedCount: row.eligible_verified_count,
+    minimumRequired: row.minimum_required,
+    assignmentsGenerated: row.assignments_generated,
+    assignmentsGeneratedAt: row.assignments_generated_at,
+    assignmentsValidated: row.assignments_validated,
+    assignmentsValidatedAt: row.assignments_validated_at,
+    assignmentsLocked: row.assignments_locked,
+    assignmentsLockedAt: row.assignments_locked_at,
+    assignmentCount: row.assignment_count,
+    revealActivatedAt: row.reveal_activated_at,
+  };
+}
+
+export async function freezeAdminParticipants(): Promise<{ eligibleVerifiedCount: number }> {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error('Supabase client is not configured.');
+  }
+
+  const rpcResult = (await client.rpc('admin_freeze_participants')) as {
+    data: unknown;
+    error: { message: string } | null;
+  };
+
+  if (rpcResult.error || !Array.isArray(rpcResult.data) || rpcResult.data.length === 0) {
+    throw new Error(rpcResult.error?.message ?? 'Unable to freeze participant list.');
+  }
+
+  const row = rpcResult.data[0] as { eligible_verified_count: number };
+  return { eligibleVerifiedCount: row.eligible_verified_count };
+}
+
+export async function generateAdminAssignments(): Promise<{ assignmentCount: number }> {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error('Supabase client is not configured.');
+  }
+
+  const rpcResult = (await client.rpc('admin_generate_assignments')) as {
+    data: unknown;
+    error: { message: string } | null;
+  };
+
+  if (rpcResult.error || !Array.isArray(rpcResult.data) || rpcResult.data.length === 0) {
+    throw new Error(rpcResult.error?.message ?? 'Unable to generate circular draw.');
+  }
+
+  const row = rpcResult.data[0] as { assignment_count: number };
+  return { assignmentCount: row.assignment_count };
+}
+
+export async function validateAdminAssignments(): Promise<{ assignmentCount: number }> {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error('Supabase client is not configured.');
+  }
+
+  const rpcResult = (await client.rpc('admin_validate_assignments')) as {
+    data: unknown;
+    error: { message: string } | null;
+  };
+
+  if (rpcResult.error || !Array.isArray(rpcResult.data) || rpcResult.data.length === 0) {
+    throw new Error(rpcResult.error?.message ?? 'Assignment cycle validation failed.');
+  }
+
+  const row = rpcResult.data[0] as { assignment_count: number };
+  return { assignmentCount: row.assignment_count };
+}
+
+export async function lockAdminAssignments(): Promise<{ assignmentCount: number }> {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error('Supabase client is not configured.');
+  }
+
+  const rpcResult = (await client.rpc('admin_lock_assignments')) as {
+    data: unknown;
+    error: { message: string } | null;
+  };
+
+  if (rpcResult.error || !Array.isArray(rpcResult.data) || rpcResult.data.length === 0) {
+    throw new Error(rpcResult.error?.message ?? 'Unable to lock assignments.');
+  }
+
+  const row = rpcResult.data[0] as { assignment_count: number };
+  return { assignmentCount: row.assignment_count };
+}
+
+export async function resolvePostLockWithdrawal(
+  studentId: string,
+  reason: string,
+): Promise<{ remainingCount: number }> {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error('Supabase client is not configured.');
+  }
+
+  const rpcResult = (await client.rpc('admin_resolve_post_lock_withdrawal', {
+    p_student_id: studentId,
+    p_reason: reason.trim(),
+  })) as {
+    data: unknown;
+    error: { message: string } | null;
+  };
+
+  if (rpcResult.error || !Array.isArray(rpcResult.data) || rpcResult.data.length === 0) {
+    throw new Error(rpcResult.error?.message ?? 'Unable to resolve withdrawal.');
+  }
+
+  const row = rpcResult.data[0] as { remaining_count: number };
+  return { remainingCount: row.remaining_count };
+}
