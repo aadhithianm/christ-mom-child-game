@@ -1,5 +1,5 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Component, type RefObject, type ReactNode, useEffect, useMemo } from 'react';
+import { Component, type RefObject, type ReactNode, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { GroundPuffRequest, PointerTarget, ScrollChoreographyState } from '../interactions';
 import { CameraRig } from './CameraRig';
@@ -103,6 +103,7 @@ export interface VillageCanvasProps {
   treeChimeCount?: number;
   waveTriggerToken?: number;
   onCanvasReady?: () => void;
+  onContextLost?: () => void;
   onGiftActivate?: () => void;
   onToggleLantern?: (lanternId: string) => void;
   onToggleWindows?: () => void;
@@ -133,6 +134,7 @@ export default function VillageCanvas({
   treeChimeCount = 0,
   waveTriggerToken = 0,
   onCanvasReady,
+  onContextLost,
   onGiftActivate,
   onToggleLantern,
   onToggleWindows,
@@ -145,6 +147,13 @@ export default function VillageCanvas({
   onEnvelopeDelivered,
 }: VillageCanvasProps) {
   const palette = useMemo(() => getScenePalette(), []);
+  const contextCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      contextCleanupRef.current?.();
+    };
+  }, []);
 
   return (
     <CanvasErrorBoundary fallback={fallback}>
@@ -163,7 +172,17 @@ export default function VillageCanvas({
             toneMapping: THREE.ACESFilmicToneMapping,
             toneMappingExposure: 1.12,
           }}
-          onCreated={() => {
+          onCreated={({ gl }) => {
+            contextCleanupRef.current?.();
+            const domEl = gl.domElement;
+            const handleContextLost = (event: Event) => {
+              event.preventDefault();
+              onContextLost?.();
+            };
+            domEl.addEventListener('webglcontextlost', handleContextLost);
+            contextCleanupRef.current = () => {
+              domEl.removeEventListener('webglcontextlost', handleContextLost);
+            };
             onCanvasReady?.();
           }}
           shadows={!isMobile && variant === 'immersive' ? 'soft' : false}

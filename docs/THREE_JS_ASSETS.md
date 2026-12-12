@@ -41,4 +41,4 @@ No external third-party `.glb`, `.gltf`, HDRI, or copyrighted assets are fetched
 - **Bundle isolation:** `three`, `@react-three/fiber`, `@react-three/drei`, and `gsap` are lazy-loaded via `React.lazy(() => import('./VillageCanvas'))` into an async `VillageCanvas` chunk not preloaded in `index.html`. Admin, registration, reveal, and auth routes do not mount the village canvas.
 - **Lights & draw calls:** Budget <= ~120 draw calls, strictly capped light rig (cool moonlight + doorstep/window spill + sleigh accent), `shadows={false}` on mobile.
 - **Mobile reduction (`<= 768px`):** DPR capped at `[1, 1.25]`, antialiasing disabled, reduced snowflake and reindeer counts, zero bloom or depth of field.
-- **Lifecycle pausing:** `frameloop="demand"` renders only on demand when `document.hidden`, off-screen (`compact`), or `prefers-reduced-motion` is active.
+- **Lifecycle pausing & fallback:** `frameloop="demand"` renders only on demand when `document.hidden`, off-screen (`compact`), or `prefers-reduced-motion` is active; `webglcontextlost` swaps cleanly to `VillageStaticFallback`.

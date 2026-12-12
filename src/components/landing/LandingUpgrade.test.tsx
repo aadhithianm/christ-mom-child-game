@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LandingPage } from '../../pages/LandingPage';
 
@@ -126,5 +126,27 @@ describe('Landing Page Three-Layer Upgrade (Prompts 01 & 02)', () => {
     await user.click(calmBtn);
     const enableBtn = screen.getByRole('button', { name: 'Enable effects' });
     expect(enableBtn).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('opens /admin when Santa emblem is clicked three times rapidly', async () => {
+    const user = userEvent.setup();
+    mockReducedMotion(false);
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route element={<LandingPage />} path="/" />
+          <Route element={<div>Admin Portal Shortcut Reached</div>} path="/admin" />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const santaEmblem = screen.getByRole('button', { name: 'Santa’s Sleigh Dispatch emblem' });
+    await user.click(santaEmblem);
+    await user.click(santaEmblem);
+    expect(screen.queryByText('Admin Portal Shortcut Reached')).not.toBeInTheDocument();
+
+    await user.click(santaEmblem);
+    expect(screen.getByText('Admin Portal Shortcut Reached')).toBeInTheDocument();
   });
 });

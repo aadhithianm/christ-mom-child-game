@@ -1,6 +1,12 @@
 /* Full-page scroll-driven 3D landing composition and editorial Story layers */
 
-.cc-landing-page .cc-shell-header,
+.cc-landing-page .cc-shell-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background-color: rgba(9, 37, 29, 0.92);
+}
+
 .cc-landing-page .cc-shell-footer {
   position: relative;
   z-index: 4;

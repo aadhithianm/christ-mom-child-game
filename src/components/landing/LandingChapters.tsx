@@ -32,6 +32,9 @@ export function LandingChapters({ eventTitle, revealDisplay, current }: LandingC
         onGiftActivate={() => {
           void navigate(current.ctaTo);
         }}
+        onSantaEasterEgg={() => {
+          void navigate('/admin');
+        }}
         variant="immersive"
       />
 

@@ -79,7 +79,13 @@ describe('ChristmasWorldScene', () => {
     );
 
     vi.doMock('./VillageCanvas', () => ({
-      default: ({ onEnvelopeDelivered }: { onEnvelopeDelivered?: () => void }) => (
+      default: ({
+        onEnvelopeDelivered,
+        onContextLost,
+      }: {
+        onEnvelopeDelivered?: () => void;
+        onContextLost?: () => void;
+      }) => (
         <div data-testid="mock-village-canvas">
           <button
             onClick={() => {
@@ -88,6 +94,14 @@ describe('ChristmasWorldScene', () => {
             type="button"
           >
             Simulate delivery
+          </button>
+          <button
+            onClick={() => {
+              onContextLost?.();
+            }}
+            type="button"
+          >
+            Simulate context lost
           </button>
         </div>
       ),
@@ -118,6 +132,9 @@ describe('ChristmasWorldScene', () => {
     await waitFor(() => {
       expect(screen.getByTestId('mock-village-canvas')).toBeInTheDocument();
     });
+
+    await user.click(screen.getByRole('button', { name: 'Simulate context lost' }));
+    expect(screen.queryByTestId('mock-village-canvas')).not.toBeInTheDocument();
   });
 
   it('renders waiting mode region and caption cleanly', async () => {

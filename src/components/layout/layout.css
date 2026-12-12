@@ -38,8 +38,11 @@
 /* Header and navigation */
 
 .cc-shell-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   border-bottom: var(--border-hairline, 1px solid rgba(214, 173, 96, 0.24));
-  background-color: var(--color-deep-forest, #09251d);
+  background-color: rgba(9, 37, 29, 0.94);
 }
 
 .cc-shell-header--admin {

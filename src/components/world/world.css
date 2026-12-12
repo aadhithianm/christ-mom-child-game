@@ -131,10 +131,12 @@
   width: 2rem;
   height: 2rem;
   flex-shrink: 0;
+  padding: 0;
   border: var(--border-hairline);
   border-radius: var(--radius-sm);
   background-color: var(--color-forest);
   color: var(--color-gold);
+  cursor: pointer;
 }
 
 .cc-world-dispatch-eyebrow {
