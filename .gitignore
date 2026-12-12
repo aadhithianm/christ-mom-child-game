@@ -13,6 +13,15 @@ test-results/
 .env.*
 !.env.example
 
+# Local student seed CSVs (never commit PII)
+/docs.
+docs/*.csv
+supabase/seed/*.csv
+
+# Local student seed CSVs (never commit PII)
+docs/*.csv
+supabase/seed/*.csv
+
 # Logs
 npm-debug.log*
 yarn-debug.log*

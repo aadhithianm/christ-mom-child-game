@@ -54,3 +54,9 @@ These decisions are frozen unless the product owner explicitly changes them.
 
 - **3D libraries:** Added `three`, `@react-three/fiber`, `@react-three/drei`, `gsap`, and `@types/three`, strictly lazy-loaded via `React.lazy` into the async `VillageCanvas` chunk so registration and admin routes pay zero 3D bundle cost.
 - **3D asset strategy:** Built cohesive, repository-authored procedural Three.js geometry for the village, Santa, sleigh, reindeer, and envelope (`docs/THREE_JS_ASSETS.md`) so the world works offline with zero third-party licensing risk or external asset fetches; external `.glb` models can replace individual rig components later without changing `ChristmasWorldScene` props.
+
+## Phase 04 registration decisions
+
+- **Email delivery:** Uses Supabase Auth built-in / custom SMTP magic-link verification (`Your Christmas journey has begun!` template) triggered only after atomic claim succeeds in `register-student`.
+- **CSV seed privacy & mapping:** Local seed CSVs (`docs/*.csv`, `supabase/seed/*.csv`) are gitignored; `scripts/import-students.mjs` maps `Register Number` -> `reg_no`, `Name` -> `full_name`, derives `is_eligible` from `Notes`, and ignores any CSV `Email` column so students supply their own email.
+- **Event defaults:** Initial `event_settings` row seeds `"Christmas Child 2026"`, `"Asia/Kolkata"`, and `registration_open = true`.

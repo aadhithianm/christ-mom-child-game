@@ -18,5 +18,10 @@
     "noUncheckedSideEffectImports": true,
     "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom"]
   },
-  "include": ["src"]
+  "include": [
+    "src",
+    "scripts/seed-parser.d.mts",
+    "supabase/functions/_shared/registrationCore.ts",
+    "supabase/functions/_shared/registrationCore.test.ts"
+  ]
 }

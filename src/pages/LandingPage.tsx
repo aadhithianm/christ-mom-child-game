@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PageContainer, StudentShell } from '../components/layout';
 import { Alert, Card, StatusBadge, buttonClassName } from '../components/ui';
@@ -9,6 +9,11 @@ import {
   NON_PRODUCTION_FIXTURE_NOTICE,
   type LandingEventPhase,
 } from '../fixtures/eventFixtures';
+import {
+  fetchPublicEventStatus,
+  formatUtcInEventTimezone,
+  type PublicEventStatus,
+} from '../lib/registrationApi';
 import './pages.css';
 
 const PHASE_ORDER: readonly LandingEventPhase[] = [
@@ -18,47 +23,81 @@ const PHASE_ORDER: readonly LandingEventPhase[] = [
   'after_reveal',
 ];
 
+function deriveLandingPhase(status: PublicEventStatus): LandingEventPhase {
+  if (status.revealActivatedAt) {
+    return 'after_reveal';
+  }
+  if (status.assignmentsLocked) {
+    return 'before_reveal';
+  }
+  if (!status.registrationOpen || status.participantsFrozen) {
+    return 'registration_closed';
+  }
+  return 'before_registration';
+}
+
 export function LandingPage() {
-  const [phase, setPhase] = useState<LandingEventPhase>('before_registration');
-  const current = LANDING_STATES[phase];
+  const [previewPhase, setPreviewPhase] = useState<LandingEventPhase>('before_registration');
+  const [liveStatus, setLiveStatus] = useState<PublicEventStatus | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void fetchPublicEventStatus().then((status) => {
+      if (active && status) {
+        setLiveStatus(status);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const activePhase = liveStatus ? deriveLandingPhase(liveStatus) : previewPhase;
+  const current = LANDING_STATES[activePhase];
+  const eventTitle = liveStatus?.eventName ?? EVENT_CONFIG_FIXTURE.eventName;
+  const revealDisplay = liveStatus
+    ? formatUtcInEventTimezone(liveStatus.revealAtUtc, liveStatus.timezone)
+    : EVENT_CONFIG_FIXTURE.revealAtLocalDisplay;
 
   return (
     <StudentShell activeNav="home">
       <PageContainer size="default">
         <div className="page-stack">
-          <div
-            className="preview-toolbar"
-            role="region"
-            aria-label="Non-production fixture preview"
-          >
-            <span className="preview-toolbar-label">
-              Non-production event state preview (Phase 03)
-            </span>
+          {!liveStatus && (
             <div
-              className="preview-pill-group"
-              role="group"
-              aria-label="Select event phase preview"
+              className="preview-toolbar"
+              role="region"
+              aria-label="Non-production fixture preview"
             >
-              {PHASE_ORDER.map((item) => (
-                <button
-                  key={item}
-                  aria-pressed={phase === item}
-                  className="preview-pill"
-                  onClick={() => {
-                    setPhase(item);
-                  }}
-                  type="button"
-                >
-                  {LANDING_STATES[item].label}
-                </button>
-              ))}
+              <span className="preview-toolbar-label">
+                Non-production event state preview (no backend session)
+              </span>
+              <div
+                className="preview-pill-group"
+                role="group"
+                aria-label="Select event phase preview"
+              >
+                {PHASE_ORDER.map((item) => (
+                  <button
+                    key={item}
+                    aria-pressed={previewPhase === item}
+                    className="preview-pill"
+                    onClick={() => {
+                      setPreviewPhase(item);
+                    }}
+                    type="button"
+                  >
+                    {LANDING_STATES[item].label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
           <Card padding="lg" tone="forest">
             <div className="hero-grid">
               <div>
-                <p className="page-eyebrow">{EVENT_CONFIG_FIXTURE.eventName}</p>
+                <p className="page-eyebrow">{eventTitle}</p>
                 <h1 className="page-heading">{current.headline}</h1>
                 <p className="page-lead">{current.subheadline}</p>
 
@@ -80,7 +119,7 @@ export function LandingPage() {
                 <div className="hero-meta-row">
                   <StatusBadge label={current.statusLabel} tone={current.statusTone} />
                   <span>
-                    Scheduled reveal: <strong>{EVENT_CONFIG_FIXTURE.revealAtLocalDisplay}</strong>
+                    Scheduled reveal: <strong>{revealDisplay}</strong>
                   </span>
                 </div>
               </div>
@@ -127,10 +166,12 @@ export function LandingPage() {
             </div>
           </section>
 
-          <Alert title="Phase 03 Fixture Preview" tone="info">
-            {NON_PRODUCTION_FIXTURE_NOTICE} Event state in production is fetched from the backend,
-            not inferred from browser time.
-          </Alert>
+          {!liveStatus && (
+            <Alert title="Fixture Preview" tone="info">
+              {NON_PRODUCTION_FIXTURE_NOTICE} Event state in production is fetched from the backend,
+              not inferred from browser time.
+            </Alert>
+          )}
         </div>
       </PageContainer>
     </StudentShell>
