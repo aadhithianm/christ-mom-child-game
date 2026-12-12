@@ -3,6 +3,8 @@ import { Component, type RefObject, type ReactNode } from 'react';
 import * as THREE from 'three';
 import type { PointerTarget, ScrollChoreographyState } from '../interactions';
 import { CameraRig } from './CameraRig';
+import { EnvelopeScene } from './EnvelopeScene';
+import { LightingRig } from './LightingRig';
 import { SantaSleighRig } from './SantaSleighRig';
 import { VillageEnvironment } from './VillageEnvironment';
 import type { WorldSceneMode } from './VillageStaticFallback';
@@ -68,8 +70,6 @@ export default function VillageCanvas({
   fallback,
   onEnvelopeDelivered,
 }: VillageCanvasProps) {
-  const lanternBoost = warmedLanterns.length * 0.9;
-
   return (
     <CanvasErrorBoundary fallback={fallback}>
       <div
@@ -92,15 +92,7 @@ export default function VillageCanvas({
           <color args={['#09251d']} attach="background" />
           <fog args={['#09251d', 13, 32]} attach="fog" />
 
-          {/* Strictly budgeted 3-light rig */}
-          <hemisphereLight args={['#b8cfc0', '#09251d', 0.85]} />
-          <directionalLight color="#f8f2e7" intensity={1.1} position={[6, 9, 7]} />
-          <pointLight
-            color="#d6ad60"
-            distance={12}
-            intensity={2.4 + lanternBoost}
-            position={[0, 2.3, 0.6]}
-          />
+          <LightingRig lanternWarmthCount={warmedLanterns.length} />
 
           <CameraRig
             isMobile={isMobile}
@@ -111,6 +103,7 @@ export default function VillageCanvas({
             variant={variant}
           />
           <VillageEnvironment
+            effectsEnabled={effectsEnabled}
             isMobile={isMobile}
             isPaused={isPaused}
             mode={mode}
@@ -118,6 +111,10 @@ export default function VillageCanvas({
             onTreeChime={onTreeChime}
             treeChimeCount={treeChimeCount}
             warmedLanterns={warmedLanterns}
+          />
+          <EnvelopeScene
+            isPaused={isPaused}
+            visible={variant === 'immersive' && mode === 'landing'}
           />
           <SantaSleighRig
             effectsEnabled={effectsEnabled}

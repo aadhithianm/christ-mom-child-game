@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useChristmasInteraction } from '../interactions';
+import { InteractionPreferences, useChristmasInteraction } from '../interactions';
 import { Button } from '../ui';
 import {
   isWebGLAvailable,
@@ -162,6 +162,7 @@ export function ChristmasWorldScene({
       <div className="cc-world-controls">
         <p className="cc-world-caption">{statusText}</p>
         <div className="cc-world-actions">
+          <InteractionPreferences />
           {webglSupported && !reducedMotion && !isStaticMode ? (
             <>
               <Button onClick={handleSkipToStatic} size="sm" type="button" variant="ghost">
