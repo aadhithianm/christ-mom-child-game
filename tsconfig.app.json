@@ -22,6 +22,8 @@
     "src",
     "scripts/seed-parser.d.mts",
     "supabase/functions/_shared/registrationCore.ts",
-    "supabase/functions/_shared/registrationCore.test.ts"
+    "supabase/functions/_shared/registrationCore.test.ts",
+    "supabase/functions/_shared/adminCore.ts",
+    "supabase/functions/_shared/adminCore.test.ts"
   ]
 }
