@@ -30,6 +30,13 @@ export interface ChristmasInteractionContextValue {
   isTouchDevice: boolean;
   effectsEnabled: boolean;
   setEffectsEnabled: (enabled: boolean) => void;
+  warmedLanterns: readonly string[];
+  toggleLantern: (lanternId: string) => void;
+  treeChimeCount: number;
+  triggerTreeChime: () => void;
+  sleighWaveToken: number;
+  requestSleighWave: () => void;
+  playNote: string | null;
   triggerBackgroundClick: (clientX: number, clientY: number, bounds: DOMRect) => void;
   triggerCtaPulse: (clientX: number, clientY: number, bounds: DOMRect) => void;
   bursts: readonly SparkleBurstRequest[];

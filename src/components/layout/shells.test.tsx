@@ -111,7 +111,7 @@ describe('StudentShell', () => {
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
   });
 
-  it('respects explicit activeNav prop and toggles mobile navigation menu', async () => {
+  it('respects explicit activeNav prop without a mobile hamburger button', async () => {
     const user = userEvent.setup();
 
     render(
@@ -128,22 +128,7 @@ describe('StudentShell', () => {
       'page',
     );
     expect(within(nav).getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current');
-
-    const menuButton = screen.getByRole('button', { name: 'Open navigation menu' });
-    expect(menuButton).toHaveAttribute('aria-expanded', 'false');
-    await user.click(menuButton);
-    expect(screen.getByRole('button', { name: 'Close navigation menu' })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
-    expect(nav).toHaveClass('cc-nav--open');
-
-    await user.keyboard('{Escape}');
-    expect(screen.getByRole('button', { name: 'Open navigation menu' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    expect(nav).not.toHaveClass('cc-nav--open');
+    expect(screen.queryByRole('button', { name: /navigation menu/i })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Dismiss Santa message' }));
     expect(screen.queryByText('Check your inbox, my friend!')).not.toBeInTheDocument();
@@ -203,9 +188,14 @@ describe('AdminShell', () => {
     expect(screen.getByText('Holiday Operations Note')).toBeInTheDocument();
     expect(screen.getByText('Every name matters.')).toBeInTheDocument();
 
-    const menuButton = screen.getByRole('button', { name: 'Open admin navigation menu' });
-    await user.click(menuButton);
-    expect(menuButton).toHaveAttribute('aria-expanded', 'true');
-    expect(nav).toHaveClass('cc-nav--open');
+    const moreButton = screen.getByRole('button', { name: 'More admin options' });
+    expect(
+      screen.queryByRole('button', { name: /admin navigation menu/i }),
+    ).not.toBeInTheDocument();
+    expect(moreButton).toHaveAttribute('aria-expanded', 'false');
+    await user.click(moreButton);
+    expect(moreButton).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard('{Escape}');
+    expect(moreButton).toHaveAttribute('aria-expanded', 'false');
   });
 });

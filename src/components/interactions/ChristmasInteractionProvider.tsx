@@ -23,6 +23,11 @@ function isInteractiveTarget(target: EventTarget | null): boolean {
   );
 }
 
+const LANTERN_MESSAGES: Record<string, string> = {
+  west: 'West pathway lantern warmed — snow sparkles along cottage lane.',
+  east: 'East pathway lantern lit — golden light guides the night sleigh.',
+};
+
 export interface ChristmasInteractionProviderProps {
   children: ReactNode;
 }
@@ -33,6 +38,10 @@ export function ChristmasInteractionProvider({ children }: ChristmasInteractionP
   const [activeChapter, setActiveChapter] = useState<0 | 1 | 2 | 3>(0);
   const [isTouchDevice, setIsTouchDevice] = useState(false);
   const [bursts, setBursts] = useState<SparkleBurstRequest[]>([]);
+  const [warmedLanterns, setWarmedLanterns] = useState<string[]>([]);
+  const [treeChimeCount, setTreeChimeCount] = useState(0);
+  const [sleighWaveToken, setSleighWaveToken] = useState(0);
+  const [playNote, setPlayNote] = useState<string | null>(null);
 
   const pointerRef = useRef<PointerTarget>({
     x: 0,
@@ -119,6 +128,63 @@ export function ChristmasInteractionProvider({ children }: ChristmasInteractionP
     [pushBurst],
   );
 
+  const toggleLantern = useCallback((lanternId: string) => {
+    setWarmedLanterns((prev) => {
+      const exists = prev.includes(lanternId);
+      const next = exists ? prev.filter((item) => item !== lanternId) : [...prev, lanternId];
+      setPlayNote(
+        exists
+          ? 'Pathway lantern dimmed back to moonlit frost.'
+          : (LANTERN_MESSAGES[lanternId] ?? 'Village lantern warmed with golden glow.'),
+      );
+      return next;
+    });
+  }, []);
+
+  const triggerTreeChime = useCallback(() => {
+    setTreeChimeCount((prev) => prev + 1);
+    setPlayNote('Golden ornaments chimed around the central village pine.');
+  }, []);
+
+  const requestSleighWave = useCallback(() => {
+    setSleighWaveToken((prev) => prev + 1);
+    setPlayNote('Santa waved back from the sleigh above the snowy square.');
+  }, []);
+
+  // Viewport-normalized desktop mouse tracking across full-page scroll
+  useEffect(() => {
+    if (typeof window === 'undefined' || reducedMotion || !effectsEnabled) {
+      return;
+    }
+
+    const handleWindowPointerMove = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') {
+        return;
+      }
+
+      const vw = Math.max(1, window.innerWidth);
+      const vh = Math.max(1, window.innerHeight);
+      const normX = (event.clientX / vw) * 2 - 1;
+      const normY = -((event.clientY / vh) * 2 - 1);
+
+      pointerRef.current.x = Math.min(1, Math.max(-1, normX));
+      pointerRef.current.y = Math.min(1, Math.max(-1, normY));
+      pointerRef.current.active = true;
+      pointerRef.current.lastActiveMs = performance.now();
+    };
+
+    const handleWindowPointerLeave = () => {
+      pointerRef.current.active = false;
+    };
+
+    window.addEventListener('pointermove', handleWindowPointerMove, { passive: true });
+    document.addEventListener('mouseleave', handleWindowPointerLeave);
+    return () => {
+      window.removeEventListener('pointermove', handleWindowPointerMove);
+      document.removeEventListener('mouseleave', handleWindowPointerLeave);
+    };
+  }, [effectsEnabled, reducedMotion]);
+
   useEffect(() => {
     const surface = surfaceRef.current;
     if (!surface) {
@@ -139,34 +205,9 @@ export function ChristmasInteractionProvider({ children }: ChristmasInteractionP
       triggerBackgroundClick(event.clientX, event.clientY, rect);
     };
 
-    const handlePointerMove = (event: PointerEvent) => {
-      if (reducedMotion || !effectsEnabled || event.pointerType !== 'mouse') {
-        return;
-      }
-      const rect = surface.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) {
-        return;
-      }
-      const normX = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-      const normY = -(((event.clientY - rect.top) / rect.height) * 2 - 1);
-
-      pointerRef.current.x = Math.min(1, Math.max(-1, normX));
-      pointerRef.current.y = Math.min(1, Math.max(-1, normY));
-      pointerRef.current.active = true;
-      pointerRef.current.lastActiveMs = performance.now();
-    };
-
-    const handlePointerLeave = () => {
-      pointerRef.current.active = false;
-    };
-
     surface.addEventListener('click', handleBackgroundClick);
-    surface.addEventListener('pointermove', handlePointerMove, { passive: true });
-    surface.addEventListener('pointerleave', handlePointerLeave);
     return () => {
       surface.removeEventListener('click', handleBackgroundClick);
-      surface.removeEventListener('pointermove', handlePointerMove);
-      surface.removeEventListener('pointerleave', handlePointerLeave);
     };
   }, [effectsEnabled, reducedMotion, triggerBackgroundClick]);
 
@@ -181,6 +222,13 @@ export function ChristmasInteractionProvider({ children }: ChristmasInteractionP
         isTouchDevice,
         effectsEnabled,
         setEffectsEnabled,
+        warmedLanterns,
+        toggleLantern,
+        treeChimeCount,
+        triggerTreeChime,
+        sleighWaveToken,
+        requestSleighWave,
+        playNote,
         triggerBackgroundClick,
         triggerCtaPulse,
         bursts,

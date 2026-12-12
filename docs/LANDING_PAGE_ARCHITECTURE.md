@@ -4,9 +4,9 @@
 
 | Layer | Directory / Files | Ownership & Boundaries |
 | --- | --- | --- |
-| **World** | [`src/components/world/`](../src/components/world/) (`VillageCanvas.tsx`, `CameraRig.tsx`, `VillageEnvironment.tsx`, `SantaSleighRig.tsx`, `glbAssets.ts`, `VillageStaticFallback.tsx`) | Three.js/R3F lifecycle, lazy-loaded GLB models from `public/model/`, camera keyframes, terrain/cottages/trees, sleigh formation, bounded particles, and static WebGL fallback. Never owns registration, auth, assignment data, or HTML routing. |
-| **Interaction** | [`src/components/interactions/`](../src/components/interactions/) (`ChristmasInteractionProvider.tsx`, `interactionContext.ts`, `interactions.css`) | Normalized desktop pointer target (`-1..1`), touch capability detection, `prefers-reduced-motion`, scroll choreography refs (`0..1`), bounded click/CTA sparkle bursts, and hover/`focus-visible` twinkle feedback. Continuous values live in mutable refs (zero React state updates per animation frame). |
-| **Story** | [`src/components/landing/`](../src/components/landing/) (`LandingChapters.tsx`, `ScrollChapterObserver.tsx`) + [`LandingPage.tsx`](../src/pages/LandingPage.tsx) | Four semantic HTML chapters (`Invitation` 0–25%, `Join the Magic` 25–55%, `The Waiting` 55–80%, `The Unwrap` 80–100%), backend-driven event status, primary/secondary CTAs, dismissible Santa dispatch card, and native browser scrolling. |
+| **World** | [`src/components/world/`](../src/components/world/) (`VillageCanvas.tsx`, `CameraRig.tsx`, `VillageEnvironment.tsx`, `SantaSleighRig.tsx`, `glbAssets.ts`, `VillageStaticFallback.tsx`) | Persistent full-viewport `variant="immersive"` 3D stage on `/`, lazy-loaded GLB models (`christmas_cottage.glb`, cloned `snow_covered_pine.glb` foreground pines, `santa_sleigh.glb`, `santa_claus.glb`, `reindeer.glb`), ACESFilmic tone mapping, camera keyframes + mouse parallax, interactive raycast props (lanterns, central tree, sleigh), bounded particles, and static WebGL fallback. |
+| **Interaction** | [`src/components/interactions/`](../src/components/interactions/) (`ChristmasInteractionProvider.tsx`, `interactionContext.ts`, `interactions.css`) | Viewport-normalized desktop pointer target (`-1..1` across all scroll heights), touch capability detection, `prefers-reduced-motion`, scroll choreography refs (`0..1`), playful discrete state (warmed lanterns, tree chimes, sleigh waves), bounded click/CTA sparkle bursts, and hover/`focus-visible` twinkle feedback. Continuous values live in mutable refs (zero React state updates per animation frame). |
+| **Story** | [`src/components/landing/`](../src/components/landing/) (`LandingChapters.tsx`, `ScrollChapterObserver.tsx`, `landing.css`) + [`LandingPage.tsx`](../src/pages/LandingPage.tsx) | Four floating semantic HTML chapters (`Invitation` 0–25%, `Join the Magic` 25–55%, `The Waiting` 55–80%, `The Unwrap` 80–100%) layered cleanly above the 3D scene with dark-forest readability scrims, keyboard-accessible Village Play Bar, backend-driven event status, primary/secondary CTAs, and dismissible Santa dispatch card. |
 
 ## 2. Transform Ownership & Priority
 
@@ -31,9 +31,12 @@ Located in [`public/model/`](../public/model/ASSET_MANIFEST.json) and loaded laz
 
 Every asset falls back cleanly to lightweight procedural geometry while streaming or if GLB fetch/WebGL is unavailable (e.g., restricted environments or JSDOM tests).
 
-## 4. Mobile Bottom Navigation ([`MobileBottomNav.tsx`](../src/components/layout/MobileBottomNav.tsx))
+## 4. Mobile Bottom Navigation ([`MobileBottomNav.tsx`](../src/components/layout/MobileBottomNav.tsx)) & Overflow Menu
 
 - Rendered inside `StudentShell` below `48rem` (`768px`) only; hidden on desktop (`>= 48rem`) and never rendered on `/admin/*`.
-- Uses existing routes only (`/` Home, `/register` Register, `/register/status` Status, `/dashboard` Dashboard / My Child, `/reveal` Reveal) without inventing new routes or exposing assignment/Mom details.
-- Adapts cleanly to `authStatus` (`loading` -> `Home` & `Dashboard`; `authenticated` -> `Home`, `My Child`, `Reveal`; `unverified`/session registered -> `Home`, `Status`, `Dashboard`; closed registration -> `Home`, `Dashboard`, `Reveal`).
-- Honours `env(safe-area-inset-bottom)`, adds matching footer padding on mobile viewports, hides while virtual-keyboard text inputs/selects hold focus, meets `44x44px` minimum targets, marks active links with `aria-current="page"` + top gold bar, and suppresses transitions under `prefers-reduced-motion`.
+- No mobile hamburger menus on student or admin headers:
+  - Student mobile navigation uses a compact, slim fixed bottom bar with primary destinations (`Home`, `Register`/`Status`/`My Child`, `Dashboard`/`Reveal`) plus a quiet **More** overflow menu button rendered only when additional destinations exist (`Reveal`, `Registration Status`).
+  - Admin mobile navigation (< `64rem`) shows core links inline (`Overview`, `Students`, `Assignments`) with a **More** overflow menu button for `Reveal`, `Notifications`, `Audit`, and `Student View`.
+- Uses existing routes only without inventing new routes or exposing assignment/Mom details.
+- Adapts cleanly to `authStatus` (`loading` suppresses `More` and shows `Home` & `Dashboard`; `authenticated` -> `Home`, `My Child`, `Reveal` + `More`; `unverified`/session registered -> `Home`, `Status`, `Dashboard` + `More`; closed registration -> `Home`, `Dashboard`, `Reveal` + `More`).
+- Honours `env(safe-area-inset-bottom)`, adds matching footer padding on mobile viewports, hides while virtual-keyboard text inputs/selects hold focus, meets `44x44px` minimum targets, marks active links with `aria-current="page"`, and suppresses transitions under `prefers-reduced-motion`.

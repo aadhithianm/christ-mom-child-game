@@ -61,7 +61,7 @@ export function LandingPage() {
     : EVENT_CONFIG_FIXTURE.revealAtLocalDisplay;
 
   return (
-    <StudentShell activeNav="home">
+    <StudentShell activeNav="home" className="cc-landing-page">
       <ChristmasInteractionProvider>
         <ScrollChapterObserver rootRef={storyRootRef} />
         <PageContainer size="default">
@@ -69,7 +69,7 @@ export function LandingPage() {
             {!liveStatus && (
               <div
                 aria-label="Non-production fixture preview"
-                className="preview-toolbar"
+                className="preview-toolbar cc-landing-interactive-card"
                 role="region"
               >
                 <span className="preview-toolbar-label">
@@ -104,7 +104,7 @@ export function LandingPage() {
             />
 
             {!liveStatus && (
-              <Alert title="Fixture Preview" tone="info">
+              <Alert className="cc-landing-interactive-card" title="Fixture Preview" tone="info">
                 {NON_PRODUCTION_FIXTURE_NOTICE} Event state in production is fetched from the
                 backend, not inferred from browser time.
               </Alert>

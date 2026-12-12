@@ -157,11 +157,13 @@
   .cc-world-stage {
     aspect-ratio: 4 / 3;
     min-height: 13rem;
+    max-height: 58svh;
   }
 
   .cc-world-stage--waiting {
     aspect-ratio: 16 / 10;
     min-height: 11.5rem;
+    max-height: 48svh;
   }
 }
 
@@ -169,4 +171,34 @@
   .cc-world-dispatch {
     transition: none;
   }
+}
+
+/* Full-page immersive 3D landing backdrop */
+.cc-world-immersive-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background-color: var(--color-deep-forest, #09251d);
+}
+
+.cc-world-immersive-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.cc-world-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(9, 37, 29, 0.78) 0%,
+    rgba(9, 37, 29, 0.42) 48%,
+    rgba(9, 37, 29, 0.22) 100%
+  );
+}
+
+.cc-world-shell--hud {
+  pointer-events: auto;
 }

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as registrationApi from '../../lib/registrationApi';
@@ -137,5 +138,32 @@ describe('MobileBottomNav (Prompt 03)', () => {
         screen.getByRole('navigation', { name: 'Primary mobile navigation' }),
       ).toBeInTheDocument();
     });
+  });
+
+  it('shows More button when overflow links exist and omits More while loading', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(registrationApi, 'fetchPublicEventStatus').mockResolvedValue(null);
+
+    const loadingRender = renderMobileNav('/', {
+      ...GUEST_AUTH,
+      status: 'loading',
+    });
+    expect(screen.queryByRole('button', { name: 'More destinations' })).not.toBeInTheDocument();
+    loadingRender.unmount();
+
+    renderMobileNav('/', GUEST_AUTH);
+    const moreBtn = screen.getByRole('button', { name: 'More destinations' });
+    expect(moreBtn).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(moreBtn);
+    expect(moreBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('link', { name: 'Registration Status' })).toHaveAttribute(
+      'href',
+      '/register/status',
+    );
+    expect(screen.getByRole('link', { name: 'Reveal' })).toHaveAttribute('href', '/reveal');
+
+    await user.keyboard('{Escape}');
+    expect(moreBtn).toHaveAttribute('aria-expanded', 'false');
   });
 });

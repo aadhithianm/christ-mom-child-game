@@ -1,0 +1,92 @@
+/* Full-page 3D landing composition and floating legible Story layers */
+
+.cc-landing-page .cc-shell-header,
+.cc-landing-page .cc-shell-footer {
+  position: relative;
+  z-index: 4;
+  background-color: rgba(9, 37, 29, 0.88);
+}
+
+.cc-landing-page .cc-shell-main {
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.cc-landing-story {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(3rem, 8vh, 6rem);
+  padding-bottom: 2.5rem;
+}
+
+.cc-landing-interactive-card {
+  pointer-events: auto;
+  background-color: rgba(9, 37, 29, 0.86);
+  border: 1px solid rgba(214, 173, 96, 0.34);
+  box-shadow: 0 12px 32px rgba(3, 14, 11, 0.45);
+}
+
+.cc-landing-hero-card {
+  max-width: 40rem;
+}
+
+.cc-landing-chapter-band {
+  min-height: 52svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.cc-landing-chapter-band--right {
+  align-items: flex-end;
+}
+
+.cc-landing-chapter-card {
+  max-width: 36rem;
+  width: 100%;
+}
+
+.cc-landing-chapter-card--wide {
+  max-width: 52rem;
+}
+
+.cc-play-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid rgba(214, 173, 96, 0.32);
+  border-radius: var(--radius-md, 0.5rem);
+  background-color: rgba(18, 55, 42, 0.84);
+}
+
+.cc-play-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cc-play-note {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--color-ivory, #f8f2e7);
+}
+
+@media (max-width: 768px) {
+  .cc-landing-chapter-band {
+    min-height: auto;
+  }
+
+  .cc-landing-chapter-band--right {
+    align-items: stretch;
+  }
+
+  .cc-landing-hero-card,
+  .cc-landing-chapter-card {
+    max-width: 100%;
+  }
+}
