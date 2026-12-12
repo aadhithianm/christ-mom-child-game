@@ -6,7 +6,10 @@ This directory contains PostgreSQL migrations, RLS policies, atomic RPCs, and Ed
 
 Apply all SQL migrations in chronological order using either:
 
-- **Supabase Dashboard:** SQL Editor -> run `supabase/migrations/202612120001_phase04_registration_schema.sql`, then `supabase/migrations/202612120002_phase05_student_profile_rpc.sql`; or
+- **Supabase Dashboard:** SQL Editor -> run in order:
+  1. `supabase/migrations/202612120001_phase04_registration_schema.sql`
+  2. `supabase/migrations/202612120002_phase05_student_profile_rpc.sql`
+  3. `supabase/migrations/202612120003_phase06_admin_schema.sql`
 - **Supabase CLI:** `supabase db push` after linking your project.
 
 This creates:
@@ -29,9 +32,21 @@ node scripts/import-students.mjs "docs/MCA_26PCA_Students - Students.csv"
 
 ## 3. Deploy Edge Functions & set secrets
 
-Deploy both Edge Functions:
+Deploy the Edge Functions:
 - `supabase/functions/register-student` (`verify_jwt = false`)
 - `supabase/functions/resend-magic-link` (`verify_jwt = false`)
+- `supabase/functions/admin-email-correction` (`verify_jwt = true`)
+- `supabase/functions/confirm-email-change` (`verify_jwt = false`)
+
+To grant an administrator account access, insert their `auth.users.id` into `public.admin_roles` from the Supabase SQL Editor:
+
+```sql
+INSERT INTO public.admin_roles (user_id, role)
+SELECT id, 'event_admin'
+FROM auth.users
+WHERE lower(email) = 'coordinator@example.edu'
+ON CONFLICT (user_id) DO NOTHING;
+```
 
 Set Edge Function secrets in Supabase (Dashboard -> Edge Functions -> Secrets, or `supabase secrets set`):
 - `SITE_URL`: deployed frontend base URL (e.g. `https://aadhithianm.github.io/christ-mom-child-game`)

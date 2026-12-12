@@ -1,0 +1,429 @@
+import { normalizeEmail } from './registrationApi';
+import { getSupabaseClient, getSupabaseConfig } from './supabaseClient';
+
+export interface AdminOverviewData {
+  eventName: string;
+  registrationOpen: boolean;
+  participantsFrozen: boolean;
+  assignmentsGenerated: boolean;
+  assignmentsLocked: boolean;
+  revealAtUtc: string | null;
+  timezone: string;
+  revealActivatedAt: string | null;
+  eligibleCount: number;
+  registeredCount: number;
+  verifiedCount: number;
+  pendingVerificationCount: number;
+  notificationsSent: number;
+  notificationsPending: number;
+  notificationsFailed: number;
+}
+
+export interface AdminStudentRow {
+  studentId: string;
+  regNo: string;
+  fullName: string;
+  isEligible: boolean;
+  registrationId: string | null;
+  email: string | null;
+  pendingEmail: string | null;
+  isLocked: boolean;
+  emailVerified: boolean;
+  registeredAt: string | null;
+}
+
+export interface AdminNotificationRow {
+  id: string;
+  studentId: string;
+  regNo: string;
+  fullName: string;
+  notificationType: 'registration_confirmation' | 'reveal_notification';
+  recipientEmail: string;
+  deliveryState: 'queued' | 'sent' | 'failed';
+  attempts: number;
+  lastError: string | null;
+  createdAt: string;
+  sentAt: string | null;
+}
+
+export interface AdminAuditLogRow {
+  id: string;
+  actorEmail: string;
+  action: string;
+  targetType: string;
+  targetLabel: string | null;
+  previousValue: Record<string, unknown> | null;
+  newValue: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface PagedResult<T> {
+  rows: T[];
+  totalCount: number;
+}
+
+export async function checkIsCurrentUserAdmin(): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client) {
+    return false;
+  }
+
+  const rpcResult = (await client.rpc('is_current_user_admin')) as {
+    data: unknown;
+    error: unknown;
+  };
+
+  return !rpcResult.error && rpcResult.data === true;
+}
+
+export async function sendAdminSignInLink(
+  rawEmail: string,
+): Promise<{ ok: boolean; message: string }> {
+  const client = getSupabaseClient();
+  if (!client) {
+    return { ok: false, message: 'Authentication service is not configured.' };
+  }
+
+  const email = normalizeEmail(rawEmail);
+  const siteUrl = (
+    import.meta.env.VITE_SITE_URL ??
+    (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173')
+  ).replace(/\/$/, '');
+
+  await client.auth.signInWithOtp({
+    email,
+    options: {
+      shouldCreateUser: false,
+      emailRedirectTo: `${siteUrl}/#/auth/callback`,
+    },
+  });
+
+  // Always return uniform non-enumerating guidance
+  return {
+    ok: true,
+    message: 'If this email belongs to an authorized administrator, a sign-in link has been sent.',
+  };
+}
+
+export async function fetchAdminOverview(): Promise<AdminOverviewData> {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error('Supabase client is not configured.');
+  }
+
+  const rpcResult = (await client.rpc('admin_get_overview')) as {
+    data: unknown;
+    error: { message: string } | null;
+  };
+
+  if (rpcResult.error || !Array.isArray(rpcResult.data) || rpcResult.data.length === 0) {
+    throw new Error(rpcResult.error?.message ?? 'Unable to load admin overview.');
+  }
+
+  const row = rpcResult.data[0] as {
+    event_name: string;
+    registration_open: boolean;
+    participants_frozen: boolean;
+    assignments_generated: boolean;
+    assignments_locked: boolean;
+    reveal_at_utc: string | null;
+    timezone: string;
+    reveal_activated_at: string | null;
+    eligible_count: number;
+    registered_count: number;
+    verified_count: number;
+    pending_verification_count: number;
+    notifications_sent: number;
+    notifications_pending: number;
+    notifications_failed: number;
+  };
+
+  return {
+    eventName: row.event_name,
+    registrationOpen: row.registration_open,
+    participantsFrozen: row.participants_frozen,
+    assignmentsGenerated: row.assignments_generated,
+    assignmentsLocked: row.assignments_locked,
+    revealAtUtc: row.reveal_at_utc,
+    timezone: row.timezone,
+    revealActivatedAt: row.reveal_activated_at,
+    eligibleCount: row.eligible_count,
+    registeredCount: row.registered_count,
+    verifiedCount: row.verified_count,
+    pendingVerificationCount: row.pending_verification_count,
+    notificationsSent: row.notifications_sent,
+    notificationsPending: row.notifications_pending,
+    notificationsFailed: row.notifications_failed,
+  };
+}
+
+export async function fetchAdminStudents(params: {
+  search: string;
+  verificationFilter: 'all' | 'verified' | 'pending' | 'not_registered';
+  page: number;
+  pageSize: number;
+}): Promise<PagedResult<AdminStudentRow>> {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error('Supabase client is not configured.');
+  }
+
+  const rpcResult = (await client.rpc('admin_list_students', {
+    p_search: params.search,
+    p_verification_filter: params.verificationFilter,
+    p_page: params.page,
+    p_page_size: params.pageSize,
+  })) as {
+    data: unknown;
+    error: { message: string } | null;
+  };
+
+  if (rpcResult.error || !Array.isArray(rpcResult.data)) {
+    throw new Error(rpcResult.error?.message ?? 'Unable to load student roster.');
+  }
+
+  const rawRows = rpcResult.data as Array<{
+    student_id: string;
+    reg_no: string;
+    full_name: string;
+    is_eligible: boolean;
+    registration_id: string | null;
+    email: string | null;
+    pending_email: string | null;
+    is_locked: boolean;
+    email_verified: boolean;
+    registered_at: string | null;
+    total_count: number;
+  }>;
+
+  return {
+    totalCount: rawRows[0] ? rawRows[0].total_count : 0,
+    rows: rawRows.map((row) => ({
+      studentId: row.student_id,
+      regNo: row.reg_no,
+      fullName: row.full_name,
+      isEligible: row.is_eligible,
+      registrationId: row.registration_id,
+      email: row.email,
+      pendingEmail: row.pending_email,
+      isLocked: row.is_locked,
+      emailVerified: row.email_verified,
+      registeredAt: row.registered_at,
+    })),
+  };
+}
+
+export async function updateStudentEligibility(
+  studentId: string,
+  isEligible: boolean,
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error('Supabase client is not configured.');
+  }
+
+  const rpcResult = (await client.rpc('admin_set_student_eligibility', {
+    p_student_id: studentId,
+    p_is_eligible: isEligible,
+  })) as { error: { message: string } | null };
+
+  if (rpcResult.error) {
+    throw new Error(rpcResult.error.message);
+  }
+}
+
+export async function requestAdminEmailCorrection(params: {
+  studentId: string;
+  newEmail: string;
+}): Promise<{ pendingEmail: string; regNo: string; verificationDispatched: boolean }> {
+  const client = getSupabaseClient();
+  const config = getSupabaseConfig();
+  if (!client || !config) {
+    throw new Error('Supabase client is not configured.');
+  }
+
+  const { data: sessionData } = await client.auth.getSession();
+  const accessToken = sessionData.session?.access_token;
+  if (!accessToken) {
+    throw new Error('Administrator session expired. Please sign in again.');
+  }
+
+  const response = await fetch(`${config.url}/functions/v1/admin-email-correction`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: config.anonKey,
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({
+      studentId: params.studentId,
+      newEmail: normalizeEmail(params.newEmail),
+    }),
+  });
+
+  const payload = (await response.json().catch(() => null)) as {
+    status?: string;
+    message?: string;
+    pendingEmail?: string;
+    regNo?: string;
+    verificationDispatched?: boolean;
+  } | null;
+
+  if (!response.ok || payload?.status !== 'pending_verification' || !payload.pendingEmail) {
+    throw new Error(payload?.message ?? 'Unable to queue email correction.');
+  }
+
+  return {
+    pendingEmail: payload.pendingEmail,
+    regNo: payload.regNo ?? '',
+    verificationDispatched: Boolean(payload.verificationDispatched),
+  };
+}
+
+export async function confirmEmailCorrectionToken(token: string): Promise<{
+  ok: boolean;
+  status: 'verified' | 'expired' | 'invalid';
+  message?: string;
+  regNo?: string;
+}> {
+  const config = getSupabaseConfig();
+  if (!config) {
+    return { ok: false, status: 'invalid', message: 'Backend service is not configured.' };
+  }
+
+  const response = await fetch(`${config.url}/functions/v1/confirm-email-change`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: config.anonKey,
+      Authorization: `Bearer ${config.anonKey}`,
+    },
+    body: JSON.stringify({ token }),
+  });
+
+  const payload = (await response.json().catch(() => null)) as {
+    status?: 'verified' | 'expired' | 'invalid';
+    message?: string;
+    regNo?: string;
+  } | null;
+
+  if (response.ok && payload?.status === 'verified') {
+    return { ok: true, status: 'verified', regNo: payload.regNo };
+  }
+
+  return {
+    ok: false,
+    status: payload?.status === 'expired' ? 'expired' : 'invalid',
+    message: payload?.message,
+  };
+}
+
+export async function fetchAdminNotifications(params: {
+  statusFilter: 'all' | 'sent' | 'queued' | 'failed';
+  page: number;
+  pageSize: number;
+}): Promise<PagedResult<AdminNotificationRow>> {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error('Supabase client is not configured.');
+  }
+
+  const rpcResult = (await client.rpc('admin_list_notifications', {
+    p_status_filter: params.statusFilter,
+    p_page: params.page,
+    p_page_size: params.pageSize,
+  })) as {
+    data: unknown;
+    error: { message: string } | null;
+  };
+
+  if (rpcResult.error || !Array.isArray(rpcResult.data)) {
+    throw new Error(rpcResult.error?.message ?? 'Unable to load notifications.');
+  }
+
+  const rawRows = rpcResult.data as Array<{
+    id: string;
+    student_id: string;
+    reg_no: string;
+    full_name: string;
+    notification_type: 'registration_confirmation' | 'reveal_notification';
+    recipient_email: string;
+    delivery_state: 'queued' | 'sent' | 'failed';
+    attempts: number;
+    last_error: string | null;
+    created_at: string;
+    sent_at: string | null;
+    total_count: number;
+  }>;
+
+  return {
+    totalCount: rawRows[0] ? rawRows[0].total_count : 0,
+    rows: rawRows.map((row) => ({
+      id: row.id,
+      studentId: row.student_id,
+      regNo: row.reg_no,
+      fullName: row.full_name,
+      notificationType: row.notification_type,
+      recipientEmail: row.recipient_email,
+      deliveryState: row.delivery_state,
+      attempts: row.attempts,
+      lastError: row.last_error,
+      createdAt: row.created_at,
+      sentAt: row.sent_at,
+    })),
+  };
+}
+
+export async function fetchAdminAuditLogs(params: {
+  date: string;
+  actorQuery: string;
+  actionFilter: string;
+  page: number;
+  pageSize: number;
+}): Promise<PagedResult<AdminAuditLogRow>> {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error('Supabase client is not configured.');
+  }
+
+  const rpcResult = (await client.rpc('admin_list_audit_logs', {
+    p_date: params.date.trim() === '' ? null : params.date.trim(),
+    p_actor_query: params.actorQuery,
+    p_action_filter: params.actionFilter,
+    p_page: params.page,
+    p_page_size: params.pageSize,
+  })) as {
+    data: unknown;
+    error: { message: string } | null;
+  };
+
+  if (rpcResult.error || !Array.isArray(rpcResult.data)) {
+    throw new Error(rpcResult.error?.message ?? 'Unable to load audit logs.');
+  }
+
+  const rawRows = rpcResult.data as Array<{
+    id: string;
+    actor_email: string;
+    action: string;
+    target_type: string;
+    target_label: string | null;
+    previous_value: Record<string, unknown> | null;
+    new_value: Record<string, unknown> | null;
+    created_at: string;
+    total_count: number;
+  }>;
+
+  return {
+    totalCount: rawRows[0] ? rawRows[0].total_count : 0,
+    rows: rawRows.map((row) => ({
+      id: row.id,
+      actorEmail: row.actor_email,
+      action: row.action,
+      targetType: row.target_type,
+      targetLabel: row.target_label,
+      previousValue: row.previous_value,
+      newValue: row.new_value,
+      createdAt: row.created_at,
+    })),
+  };
+}

@@ -3,3 +3,9 @@ verify_jwt = false
 
 [functions.resend-magic-link]
 verify_jwt = false
+
+[functions.admin-email-correction]
+verify_jwt = true
+
+[functions.confirm-email-change]
+verify_jwt = false

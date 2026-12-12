@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { PageContainer, StudentShell } from '../components/layout';
 import { Alert, Card, StatePanel, buttonClassName } from '../components/ui';
 import { NON_PRODUCTION_FIXTURE_NOTICE } from '../fixtures/eventFixtures';
+import { confirmEmailCorrectionToken } from '../lib/adminApi';
 import { parseAuthCallbackParams } from '../lib/authCallbackParser';
 import { useAuth } from '../lib/authContext';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabaseClient';
@@ -28,6 +29,22 @@ export function AuthCallbackPage() {
 
     async function completeCallback() {
       if (!client) {
+        return;
+      }
+
+      if (parsed.kind === 'email_change_token') {
+        const verified = await confirmEmailCorrectionToken(parsed.token);
+        if (typeof window !== 'undefined' && typeof window.history.replaceState === 'function') {
+          window.history.replaceState(null, '', `${window.location.pathname}#/auth/callback`);
+        }
+        if (active) {
+          if (verified.ok) {
+            setCallbackState('success');
+          } else {
+            setErrorDetail(verified.message ?? null);
+            setCallbackState(verified.status === 'expired' ? 'expired' : 'failed');
+          }
+        }
         return;
       }
 

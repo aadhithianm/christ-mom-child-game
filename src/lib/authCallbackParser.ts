@@ -20,6 +20,10 @@ export type ParsedCallbackParams =
       refreshToken: string;
     }
   | {
+      kind: 'email_change_token';
+      token: string;
+    }
+  | {
       kind: 'none';
     };
 
@@ -76,6 +80,11 @@ export function parseAuthCallbackParams(search: string, hash: string): ParsedCal
       description,
       isExpired,
     };
+  }
+
+  const emailChangeToken = params.get('email_change_token');
+  if (emailChangeToken) {
+    return { kind: 'email_change_token', token: emailChangeToken };
   }
 
   const code = params.get('code');
