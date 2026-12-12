@@ -18,10 +18,14 @@ export default defineConfig(({ mode }) => {
     base: normalizeBasePath(env.VITE_BASE_PATH),
     plugins: [react()],
     build: {
+      chunkSizeWarningLimit: 800,
       rollupOptions: {
         output: {
           manualChunks: {
             'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+            'supabase-vendor': ['@supabase/supabase-js'],
+            'three-core': ['three'],
+            'three-r3f': ['@react-three/fiber', 'gsap'],
           },
         },
       },

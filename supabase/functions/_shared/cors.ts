@@ -18,6 +18,7 @@ export function buildCorsHeaders(requestOrigin: string | null): Record<string, s
     'Access-Control-Allow-Origin': allowOrigin,
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    ...(configured && configured.trim() !== '' ? { Vary: 'Origin' } : {}),
   };
 }
 

@@ -1,4 +1,3 @@
-import { Stars } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
@@ -182,13 +181,48 @@ function VillageClockTower({ position }: { position: [number, number, number] })
   );
 }
 
+function NightStarfield({ count }: { count: number }) {
+  const starGeometry = useMemo(() => {
+    const geometry = new THREE.BufferGeometry();
+    const positions = new Float32Array(count * 3);
+    for (let idx = 0; idx < count; idx += 1) {
+      const s1 = Math.sin((idx + 1) * 19.31) * 41231.17;
+      const s2 = Math.sin((idx + 11) * 73.19) * 18423.43;
+      const s3 = Math.sin((idx + 29) * 41.87) * 29713.61;
+      const u = s1 - Math.floor(s1);
+      const v = s2 - Math.floor(s2);
+      const w = s3 - Math.floor(s3);
+      const theta = u * Math.PI * 2;
+      const phi = Math.acos(0.15 + v * 0.82);
+      const radius = 17 + w * 7;
+      positions[idx * 3] = radius * Math.sin(phi) * Math.cos(theta);
+      positions[idx * 3 + 1] = radius * Math.cos(phi) + 1.5;
+      positions[idx * 3 + 2] = -Math.abs(radius * Math.sin(phi) * Math.sin(theta)) - 3;
+    }
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    return geometry;
+  }, [count]);
+
+  useEffect(() => {
+    return () => {
+      starGeometry.dispose();
+    };
+  }, [starGeometry]);
+
+  return (
+    <points geometry={starGeometry}>
+      <pointsMaterial color="#f8f2e7" opacity={0.82} size={0.14} sizeAttenuation transparent />
+    </points>
+  );
+}
+
 export function VillageEnvironment({ mode, isMobile, isPaused }: VillageEnvironmentProps) {
   const treeCanopyRef = useRef<THREE.InstancedMesh>(null);
   const treeTrunkRef = useRef<THREE.InstancedMesh>(null);
   const snowRef = useRef<THREE.InstancedMesh>(null);
 
   const trees = isMobile ? MOBILE_TREES : DESKTOP_TREES;
-  const snowCount = isMobile ? 36 : 90;
+  const snowCount = isMobile ? 36 : 80;
   const snowParticles = useMemo(() => createSnowParticles(snowCount), [snowCount]);
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
@@ -265,15 +299,7 @@ export function VillageEnvironment({ mode, isMobile, isPaused }: VillageEnvironm
 
   return (
     <group>
-      <Stars
-        count={isMobile ? 120 : 240}
-        depth={24}
-        factor={2.2}
-        fade
-        radius={18}
-        saturation={0.2}
-        speed={0}
-      />
+      <NightStarfield count={isMobile ? 90 : 180} />
 
       {/* Snowy ground plane */}
       <mesh position={[0, 0, -1]} rotation={[-Math.PI / 2, 0, 0]}>

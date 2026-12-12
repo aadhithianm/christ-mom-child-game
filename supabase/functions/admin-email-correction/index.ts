@@ -128,18 +128,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
         return { sent: res.ok };
       }
 
-      // Fallback: trigger Supabase Auth magic link verification for existing user if SMTP is built-in
-      const authClient = createClient(supabaseUrl, anonKey, {
-        auth: { autoRefreshToken: false, persistSession: false },
-      });
-      const { error } = await authClient.auth.signInWithOtp({
-        email: newEmail,
-        options: {
-          shouldCreateUser: false,
-          emailRedirectTo: verificationUrl,
-        },
-      });
-      return { sent: !error, errorMessage: error?.message };
+      // Custom transactional email hook is required for unverified replacement addresses,
+      // because auth.users.email must remain the old authoritative address until confirmed.
+      return {
+        sent: false,
+        errorMessage:
+          'Configure EMAIL_SEND_HOOK_URL to dispatch verification links for replacement email addresses.',
+      };
     },
   };
 
