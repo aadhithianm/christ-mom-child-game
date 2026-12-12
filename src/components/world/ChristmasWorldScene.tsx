@@ -174,23 +174,31 @@ export function ChristmasWorldScene({
             }
           >
             <LazyVillageCanvas
+              chimneyPuffToken={interaction?.chimneyPuffToken}
               effectsEnabled={effectsEnabled}
               fallback={staticFallback}
+              groundPuff={interaction?.groundPuff}
+              heroWindowsLit={interaction?.heroWindowsLit}
               isMobile={isMobile}
               isPaused={isPaused}
               mode={mode}
               onCanvasReady={() => {
                 setCanvasReady(true);
               }}
+              onChimneyPuff={interaction?.triggerChimneyPuff}
               onEnvelopeDelivered={handleEnvelopeDelivered}
               onGiftActivate={onGiftActivate}
+              onGroundSnowPuff={interaction?.triggerGroundSnowPuff}
+              onSkyStar={interaction?.triggerSkyStar}
               onToggleLantern={interaction?.toggleLantern}
+              onToggleWindows={interaction?.toggleHeroWindows}
               onTreeChime={interaction?.triggerTreeChime}
               onWaveTriggered={interaction?.requestSleighWave}
               pointerRef={interaction?.pointerRef}
               reducedMotion={reducedMotion}
               replayKey={replayKey}
               scrollRef={interaction?.scrollRef}
+              skyStarToken={interaction?.skyStarToken}
               treeChimeCount={interaction?.treeChimeCount}
               variant={variant}
               warmedLanterns={interaction?.warmedLanterns}

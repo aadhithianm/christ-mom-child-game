@@ -1,6 +1,8 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import type { GroundPuffRequest } from '../interactions';
+import { getRadialGlowTexture } from './radialGlowTexture';
 import { getScenePalette } from './scenePalette';
 
 export interface SnowSystemProps {
@@ -8,6 +10,10 @@ export interface SnowSystemProps {
   isPaused: boolean;
   effectsEnabled?: boolean;
   reducedMotion?: boolean;
+  skyStarToken?: number;
+  groundPuff?: GroundPuffRequest;
+  onSkyStar?: () => void;
+  onGroundSnowPuff?: (x: number, z: number) => void;
 }
 
 interface SnowParticle {
@@ -36,7 +42,6 @@ function createSnowParticles(count: number): SnowParticle[] {
     const fracB = seedB - Math.floor(seedB);
     const fracC = seedC - Math.floor(seedC);
 
-    // Banded depth tiers (near / mid / far) for natural winter parallax depth
     const tier = index % 3;
     const scale = tier === 0 ? 0.052 + fracC * 0.018 : tier === 1 ? 0.032 + fracC * 0.012 : 0.019;
     const speed = tier === 0 ? 0.48 + fracA * 0.25 : tier === 1 ? 0.65 + fracA * 0.35 : 0.85;
@@ -107,22 +112,56 @@ function NightStarfield({ count, starColor }: { count: number; starColor: string
 
 /**
  * Owns the snowy village valley, layered distant forest hills, starfield,
- * twinkling ground snow glints, and multi-depth instanced snowfall.
+ * twinkling ground snow glints, multi-depth snowfall, shooting star streaks,
+ * and a 30 Hz throttled desktop snow-lantern hover highlight.
  */
 export function SnowSystem({
   isMobile,
   isPaused,
   effectsEnabled = true,
   reducedMotion = false,
+  skyStarToken = 0,
+  groundPuff,
+  onSkyStar,
+  onGroundSnowPuff,
 }: SnowSystemProps) {
   const palette = useMemo(() => getScenePalette(), []);
+  const glowMap = useMemo(() => getRadialGlowTexture(), []);
   const snowRef = useRef<THREE.InstancedMesh>(null);
   const glintRef = useRef<THREE.InstancedMesh>(null);
+  const shootingStarRef = useRef<THREE.Mesh>(null);
+  const groundPuffRef = useRef<THREE.Mesh>(null);
+  const pointerGlowRef = useRef<THREE.Mesh>(null);
+
+  const lastStarTokenRef = useRef(skyStarToken);
+  const starUntilMsRef = useRef(0);
+  const lastPuffTokenRef = useRef(groundPuff?.token ?? 0);
+  const puffStateRef = useRef({ untilMs: 0, x: 0, z: 2.2 });
+  const hoverStateRef = useRef({ active: false, x: 0, z: 2.2, lastRayMs: 0 });
+
   const snowCount = isMobile ? 42 : 96;
   const glintCount = isMobile ? 20 : 48;
   const snowParticles = useMemo(() => createSnowParticles(snowCount), [snowCount]);
   const glints = useMemo(() => createGroundGlints(glintCount), [glintCount]);
   const dummy = useMemo(() => new THREE.Object3D(), []);
+
+  useEffect(() => {
+    if (skyStarToken > lastStarTokenRef.current) {
+      lastStarTokenRef.current = skyStarToken;
+      starUntilMsRef.current = performance.now() + 1050;
+    }
+  }, [skyStarToken]);
+
+  useEffect(() => {
+    if (groundPuff && groundPuff.token > lastPuffTokenRef.current) {
+      lastPuffTokenRef.current = groundPuff.token;
+      puffStateRef.current = {
+        untilMs: performance.now() + 720,
+        x: groundPuff.x,
+        z: groundPuff.z,
+      };
+    }
+  }, [groundPuff]);
 
   useEffect(() => {
     const snow = snowRef.current;
@@ -151,6 +190,45 @@ export function SnowSystem({
   }, [snowParticles, glints, dummy]);
 
   useFrame((state, delta) => {
+    const now = performance.now();
+    const star = shootingStarRef.current;
+    if (star) {
+      const rem = starUntilMsRef.current - now;
+      const activeStar = !reducedMotion && effectsEnabled && rem > 0;
+      star.visible = activeStar;
+      if (activeStar) {
+        const sp = 1 - rem / 1050;
+        star.position.set(-9 + sp * 19, 8.6 - sp * 2.8, -14.5);
+        star.rotation.z = -0.18;
+        star.scale.set(1.8 - sp * 0.9, 1, 1);
+      }
+    }
+
+    const puff = groundPuffRef.current;
+    if (puff) {
+      const rem = puffStateRef.current.untilMs - now;
+      const activePuff = !reducedMotion && effectsEnabled && rem > 0;
+      puff.visible = activePuff;
+      if (activePuff) {
+        const gp = 1 - rem / 720;
+        puff.position.set(puffStateRef.current.x, 0.03, puffStateRef.current.z);
+        puff.scale.setScalar(0.35 + gp * 1.15);
+        if (puff.material instanceof THREE.MeshBasicMaterial) {
+          puff.material.opacity = (1 - gp) * 0.55;
+        }
+      }
+    }
+
+    const pointerGlow = pointerGlowRef.current;
+    if (pointerGlow) {
+      const showTracker =
+        !isMobile && !reducedMotion && effectsEnabled && !isPaused && hoverStateRef.current.active;
+      pointerGlow.visible = showTracker;
+      if (showTracker) {
+        pointerGlow.position.set(hoverStateRef.current.x, 0.035, hoverStateRef.current.z);
+      }
+    }
+
     if (isPaused || !effectsEnabled || reducedMotion) {
       return;
     }
@@ -195,14 +273,91 @@ export function SnowSystem({
     <group>
       <NightStarfield count={isMobile ? 90 : 180} starColor={palette.ivoryHex} />
 
-      {/* Snowy village valley plane receiving subtle moonlit hero shadows on desktop */}
-      <mesh position={[0, 0, -1]} receiveShadow rotation={[-Math.PI / 2, 0, 0]}>
+      {/* Invisible sky click proxy for shooting star */}
+      <mesh
+        onClick={(e) => {
+          if (onSkyStar) {
+            e.stopPropagation();
+            onSkyStar();
+          }
+        }}
+        position={[0, 7.2, -16]}
+      >
+        <planeGeometry args={[36, 12]} />
+        <meshBasicMaterial colorWrite={false} depthWrite={false} opacity={0} transparent />
+      </mesh>
+
+      {/* Active shooting star streak */}
+      <mesh ref={shootingStarRef} visible={false}>
+        <planeGeometry args={[1.6, 0.075]} />
+        <meshBasicMaterial
+          blending={THREE.AdditiveBlending}
+          color={palette.goldHex}
+          depthWrite={false}
+          opacity={0.92}
+          transparent
+        />
+      </mesh>
+
+      {/* Snowy village valley plane receiving shadows + throttled pointer glint & ground puff */}
+      <mesh
+        onClick={(e) => {
+          if (onGroundSnowPuff) {
+            e.stopPropagation();
+            onGroundSnowPuff(e.point.x, e.point.z);
+          }
+        }}
+        onPointerMove={(e) => {
+          if (isMobile || reducedMotion || !effectsEnabled) {
+            return;
+          }
+          const now = performance.now();
+          if (now - hoverStateRef.current.lastRayMs < 33) {
+            return;
+          }
+          hoverStateRef.current = {
+            active: true,
+            x: THREE.MathUtils.clamp(e.point.x, -8, 8),
+            z: THREE.MathUtils.clamp(e.point.z, -5, 6),
+            lastRayMs: now,
+          };
+        }}
+        onPointerOut={() => {
+          hoverStateRef.current.active = false;
+        }}
+        position={[0, 0, -1]}
+        receiveShadow
+        rotation={[-Math.PI / 2, 0, 0]}
+      >
         <planeGeometry args={[42, 36]} />
         <meshStandardMaterial
           color={palette.snowHex}
           emissive={palette.snowEmissiveHex}
           emissiveIntensity={0.28}
           roughness={0.9}
+        />
+      </mesh>
+
+      {/* Desktop snow lantern glint follower + ground snow puff */}
+      <mesh ref={pointerGlowRef} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
+        <planeGeometry args={[1.8, 1.8]} />
+        <meshBasicMaterial
+          blending={THREE.AdditiveBlending}
+          color={palette.warmGlowHex}
+          depthWrite={false}
+          map={glowMap}
+          opacity={0.24}
+          transparent
+        />
+      </mesh>
+      <mesh ref={groundPuffRef} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
+        <planeGeometry args={[1.4, 1.4]} />
+        <meshBasicMaterial
+          color={palette.ivoryHex}
+          depthWrite={false}
+          map={glowMap}
+          opacity={0.45}
+          transparent
         />
       </mesh>
 

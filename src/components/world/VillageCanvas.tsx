@@ -1,7 +1,7 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Component, type RefObject, type ReactNode, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import type { PointerTarget, ScrollChoreographyState } from '../interactions';
+import type { GroundPuffRequest, PointerTarget, ScrollChoreographyState } from '../interactions';
 import { CameraRig } from './CameraRig';
 import { LightingRig } from './LightingRig';
 import { SantaSleighRig } from './SantaSleighRig';
@@ -96,11 +96,19 @@ export interface VillageCanvasProps {
   pointerRef?: RefObject<PointerTarget>;
   scrollRef?: RefObject<ScrollChoreographyState>;
   warmedLanterns?: readonly string[];
+  heroWindowsLit?: boolean;
+  chimneyPuffToken?: number;
+  skyStarToken?: number;
+  groundPuff?: GroundPuffRequest;
   treeChimeCount?: number;
   waveTriggerToken?: number;
   onCanvasReady?: () => void;
   onGiftActivate?: () => void;
   onToggleLantern?: (lanternId: string) => void;
+  onToggleWindows?: () => void;
+  onChimneyPuff?: () => void;
+  onSkyStar?: () => void;
+  onGroundSnowPuff?: (x: number, z: number) => void;
   onTreeChime?: () => void;
   onWaveTriggered?: () => void;
   fallback: ReactNode;
@@ -118,11 +126,19 @@ export default function VillageCanvas({
   pointerRef,
   scrollRef,
   warmedLanterns = [],
+  heroWindowsLit = false,
+  chimneyPuffToken = 0,
+  skyStarToken = 0,
+  groundPuff,
   treeChimeCount = 0,
   waveTriggerToken = 0,
   onCanvasReady,
   onGiftActivate,
   onToggleLantern,
+  onToggleWindows,
+  onChimneyPuff,
+  onSkyStar,
+  onGroundSnowPuff,
   onTreeChime,
   onWaveTriggered,
   fallback,
@@ -172,14 +188,22 @@ export default function VillageCanvas({
             variant={variant}
           />
           <VillageEnvironment
+            chimneyPuffToken={chimneyPuffToken}
             effectsEnabled={effectsEnabled}
+            groundPuff={groundPuff}
+            heroWindowsLit={heroWindowsLit}
             isMobile={isMobile}
             isPaused={isPaused}
             mode={mode}
+            onChimneyPuff={onChimneyPuff}
+            onGroundSnowPuff={onGroundSnowPuff}
+            onSkyStar={onSkyStar}
             onToggleLantern={onToggleLantern}
+            onToggleWindows={onToggleWindows}
             onTreeChime={onTreeChime}
             reducedMotion={reducedMotion}
             scrollRef={scrollRef}
+            skyStarToken={skyStarToken}
             treeChimeCount={treeChimeCount}
             warmedLanterns={warmedLanterns}
           />

@@ -85,13 +85,40 @@ describe('Landing Page Three-Layer Upgrade (Prompts 01 & 02)', () => {
     expect(container.querySelector('.cc-world-immersive-backdrop')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Light lantern' }));
-    expect(screen.getByText(/west pathway lantern warmed/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/west pathway lantern warmed/i).length).toBeGreaterThanOrEqual(1);
 
     await user.click(screen.getByRole('button', { name: 'Chime tree' }));
-    expect(screen.getByText(/golden ornaments chimed/i)).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/evergreen boughs shook loose a soft flurry of snow/i).length,
+    ).toBeGreaterThanOrEqual(1);
 
     await user.click(screen.getByRole('button', { name: 'Wave to Santa' }));
-    expect(screen.getByText(/santa waved back from the sleigh/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/santa waved back from the sleigh/i).length).toBeGreaterThanOrEqual(
+      1,
+    );
+
+    // Keyboard Village actions dock mirrors every 3D click interaction cleanly
+    await user.click(screen.getByRole('button', { name: 'Warm cottage windows' }));
+    expect(
+      screen.getAllByText(/cottage windows glowed warmly for the snowy street/i).length,
+    ).toBeGreaterThanOrEqual(1);
+
+    await user.click(screen.getByRole('button', { name: 'Puff chimney smoke' }));
+    expect(
+      screen.getAllByText(/warm chimney embers drifted up into the night air/i).length,
+    ).toBeGreaterThanOrEqual(1);
+
+    await user.click(screen.getByRole('button', { name: 'Trigger shooting star' }));
+    expect(
+      screen.getAllByText(/a winter shooting star crossed above cottage valley/i).length,
+    ).toBeGreaterThanOrEqual(1);
+
+    await user.click(screen.getByRole('button', { name: 'Puff snowbank' }));
+    expect(
+      screen.getAllByText(/fresh powder puffed softly along the snowbank/i).length,
+    ).toBeGreaterThanOrEqual(1);
+
+    expect(screen.getByRole('button', { name: 'Open doorstep gift' })).toBeInTheDocument();
 
     // Explicit Calm mode / Effects preference toggle
     const calmBtn = screen.getByRole('button', { name: 'Calm mode' });

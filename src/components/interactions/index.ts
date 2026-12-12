@@ -7,6 +7,7 @@ export {
   ChristmasInteractionContext,
   useChristmasInteraction,
   type ChristmasInteractionContextValue,
+  type GroundPuffRequest,
   type PointerTarget,
   type ScrollChoreographyState,
   type SparkleBurstRequest,

@@ -310,8 +310,13 @@ export function SantaSleighRig({
           }
         }
 
+        const dashSurgeX =
+          !reducedMotion && nowMs < dampState.proximityWaveUntilMs
+            ? Math.sin(((dampState.proximityWaveUntilMs - nowMs) / 1350) * Math.PI) * 0.42
+            : 0;
+
         targetSleighPos.set(
-          basePos.x + dampState.offsetX,
+          basePos.x + dampState.offsetX + dashSurgeX,
           basePos.y + dampState.offsetY + hoverBob,
           basePos.z,
         );

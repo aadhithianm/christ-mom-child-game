@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { type RefObject, useMemo, useRef } from 'react';
+import { type RefObject, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { ScrollChoreographyState } from '../interactions';
 import { getRadialGlowTexture } from './radialGlowTexture';
@@ -19,6 +19,10 @@ export function HeroDeliveryHouse({
   materials,
   scrollRef,
   lanternWarmthCount,
+  heroWindowsLit = false,
+  chimneyPuffToken = 0,
+  onToggleWindows,
+  onChimneyPuff,
   reducedMotion = false,
   effectsEnabled = true,
   isPaused = false,
@@ -28,6 +32,10 @@ export function HeroDeliveryHouse({
   materials: SharedHouseMaterials;
   scrollRef?: RefObject<ScrollChoreographyState>;
   lanternWarmthCount: number;
+  heroWindowsLit?: boolean;
+  chimneyPuffToken?: number;
+  onToggleWindows?: () => void;
+  onChimneyPuff?: () => void;
   reducedMotion?: boolean;
   effectsEnabled?: boolean;
   isPaused?: boolean;
@@ -35,16 +43,27 @@ export function HeroDeliveryHouse({
   const leftWindowMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const rightWindowMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const transomMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const silhouetteRef = useRef<THREE.Mesh>(null);
   const doorstepGlowRef = useRef<THREE.SpriteMaterial>(null);
   const leftSpillMatRef = useRef<THREE.MeshBasicMaterial>(null);
   const rightSpillMatRef = useRef<THREE.MeshBasicMaterial>(null);
   const smoke1Ref = useRef<THREE.Sprite>(null);
   const smoke2Ref = useRef<THREE.Sprite>(null);
+  const emberPuffRef = useRef<THREE.Sprite>(null);
+  const lastChimneyTokenRef = useRef(chimneyPuffToken);
+  const chimneyBurstUntilRef = useRef(0);
 
   const offColor = useMemo(() => new THREE.Color(palette.windowOffHex), [palette.windowOffHex]);
   const onColor = useMemo(() => new THREE.Color(palette.windowOnHex), [palette.windowOnHex]);
   const workingColor = useMemo(() => new THREE.Color(), []);
   const glowMap = useMemo(() => getRadialGlowTexture(), []);
+
+  useEffect(() => {
+    if (chimneyPuffToken > lastChimneyTokenRef.current) {
+      lastChimneyTokenRef.current = chimneyPuffToken;
+      chimneyBurstUntilRef.current = performance.now() + 1150;
+    }
+  }, [chimneyPuffToken]);
 
   useFrame((state) => {
     const baseWarmth =
@@ -53,7 +72,11 @@ export function HeroDeliveryHouse({
         : scrollRef
           ? computeWindowWarmth(scrollRef.current.smoothedProgress)
           : 0;
-    const totalWarmth = Math.min(1.2, baseWarmth + lanternWarmthCount * 0.12);
+    const manualWarmth = heroWindowsLit ? 0.9 : 0;
+    const totalWarmth = Math.min(
+      1.2,
+      Math.max(baseWarmth, manualWarmth) + lanternWarmthCount * 0.12,
+    );
 
     workingColor.copy(offColor).lerp(onColor, Math.min(1, totalWarmth));
 
@@ -69,6 +92,14 @@ export function HeroDeliveryHouse({
       }
     }
 
+    if (silhouetteRef.current) {
+      const showWave = heroWindowsLit && !reducedMotion && !isPaused;
+      silhouetteRef.current.visible = showWave;
+      if (showWave) {
+        silhouetteRef.current.rotation.z = Math.sin(state.clock.elapsedTime * 5.2) * 0.18;
+      }
+    }
+
     if (doorstepGlowRef.current) {
       doorstepGlowRef.current.opacity = totalWarmth * 0.45;
     }
@@ -81,7 +112,7 @@ export function HeroDeliveryHouse({
       rightSpillMatRef.current.opacity = spillAlpha;
     }
 
-    // Gentle rising chimney smoke wisps when effects active
+    // Gentle rising chimney smoke wisps + triggered ember puff
     const smokeActive = !reducedMotion && effectsEnabled && !isPaused;
     const elapsed = state.clock.elapsedTime;
     [smoke1Ref.current, smoke2Ref.current].forEach((puff, idx) => {
@@ -95,6 +126,19 @@ export function HeroDeliveryHouse({
         puff.material.opacity = (1 - phase) * 0.32;
       }
     });
+
+    if (emberPuffRef.current) {
+      const remaining = chimneyBurstUntilRef.current - performance.now();
+      const activeBurst = smokeActive && remaining > 0;
+      emberPuffRef.current.visible = activeBurst;
+      if (activeBurst) {
+        const progress = 1 - remaining / 1150;
+        emberPuffRef.current.position.set(0.68, 2.55 + progress * 1.45, -0.22);
+        const s = 0.35 + progress * 0.65;
+        emberPuffRef.current.scale.set(s, s, 1);
+        emberPuffRef.current.material.opacity = (1 - progress) * 0.72;
+      }
+    }
   });
 
   return (
@@ -154,7 +198,45 @@ export function HeroDeliveryHouse({
         <boxGeometry args={[0.88, 0.06, 0.24]} />
       </mesh>
 
-      {/* Rising chimney smoke wisps */}
+      {/* Invisible chimney interactive hit proxy */}
+      <mesh
+        onClick={(e) => {
+          if (onChimneyPuff) {
+            e.stopPropagation();
+            onChimneyPuff();
+          }
+        }}
+        onPointerOut={() => {
+          document.body.style.cursor = 'auto';
+        }}
+        onPointerOver={(e) => {
+          if (onChimneyPuff) {
+            e.stopPropagation();
+            document.body.style.cursor = 'pointer';
+          }
+        }}
+        position={[0.68, 2.25, -0.22]}
+      >
+        <boxGeometry args={[0.62, 0.95, 0.62]} />
+        <meshBasicMaterial colorWrite={false} depthWrite={false} opacity={0} transparent />
+      </mesh>
+
+      {/* Rising chimney smoke wisps & interactive ember puff */}
+      <sprite
+        position={[0.68, 2.65, -0.22]}
+        ref={emberPuffRef}
+        scale={[0.45, 0.45, 1]}
+        visible={false}
+      >
+        <spriteMaterial
+          blending={THREE.AdditiveBlending}
+          color={palette.warmGlowHex}
+          depthWrite={false}
+          map={glowMap}
+          opacity={0}
+          transparent
+        />
+      </sprite>
       <sprite position={[0.68, 2.65, -0.22]} ref={smoke1Ref} scale={[0.35, 0.35, 1]}>
         <spriteMaterial
           color={palette.ivoryHex}
@@ -210,6 +292,35 @@ export function HeroDeliveryHouse({
           </mesh>
         </group>
       ))}
+
+      {/* Invisible interactive window hit proxy */}
+      <mesh
+        onClick={(e) => {
+          if (onToggleWindows) {
+            e.stopPropagation();
+            onToggleWindows();
+          }
+        }}
+        onPointerOut={() => {
+          document.body.style.cursor = 'auto';
+        }}
+        onPointerOver={(e) => {
+          if (onToggleWindows) {
+            e.stopPropagation();
+            document.body.style.cursor = 'pointer';
+          }
+        }}
+        position={[0, 0.82, 0.98]}
+      >
+        <boxGeometry args={[2.0, 0.7, 0.25]} />
+        <meshBasicMaterial colorWrite={false} depthWrite={false} opacity={0} transparent />
+      </mesh>
+
+      {/* Brief silhouette waving in right cottage window when lit */}
+      <mesh position={[0.68, 0.72, 0.922]} ref={silhouetteRef} visible={false}>
+        <capsuleGeometry args={[0.045, 0.14, 4, 6]} />
+        <meshBasicMaterial color={palette.deepForestHex} opacity={0.72} transparent />
+      </mesh>
 
       {/* Warm golden snow-spill shafts from left & right cottage windows */}
       {[-0.68, 0.68].map((wx, idx) => (

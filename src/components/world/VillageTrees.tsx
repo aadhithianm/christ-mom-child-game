@@ -4,6 +4,20 @@ import * as THREE from 'three';
 import type { ScenePalette } from './scenePalette';
 import { VILLAGE_BARE_TREE_PLACEMENTS, VILLAGE_EVERGREEN_PLACEMENTS } from './villageLayout';
 
+const SHED_PARTICLE_COUNT = 18;
+const TREE_SHAKE_COOLDOWN_MS = 1000;
+
+interface ShedClump {
+  active: boolean;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  scale: number;
+}
+
 function GlbPineAccent({
   position,
   scale,
@@ -129,7 +143,8 @@ export function CentralTree({
 
 /**
  * Instanced multi-tier evergreen forest (tall spruce, medium fir, saplings)
- * with per-instance color jitter, separate snow mantles, and bare winter trees.
+ * with per-tree click shake, snow-cover thinning + slow regrowth, pooled snow shedding,
+ * and bare winter trees.
  */
 export function VillageTrees({
   isMobile,
@@ -137,6 +152,7 @@ export function VillageTrees({
   pineTemplate,
   treeChimeCount = 0,
   reducedMotion = false,
+  effectsEnabled = true,
   onTreeChime,
 }: {
   isMobile: boolean;
@@ -144,12 +160,14 @@ export function VillageTrees({
   pineTemplate: THREE.Group | null;
   treeChimeCount?: number;
   reducedMotion?: boolean;
+  effectsEnabled?: boolean;
   onTreeChime?: () => void;
 }) {
   const trunkRef = useRef<THREE.InstancedMesh>(null);
   const lowerCanopyRef = useRef<THREE.InstancedMesh>(null);
   const upperCanopyRef = useRef<THREE.InstancedMesh>(null);
   const snowMantleRef = useRef<THREE.InstancedMesh>(null);
+  const snowShedRef = useRef<THREE.InstancedMesh>(null);
   const bareTrunkRef = useRef<THREE.InstancedMesh>(null);
   const bareLeftBranchRef = useRef<THREE.InstancedMesh>(null);
   const bareRightBranchRef = useRef<THREE.InstancedMesh>(null);
@@ -171,7 +189,70 @@ export function VillageTrees({
     [isMobile],
   );
 
+  // Per-tree interactive shake & snow-cover state (refs only, zero per-frame React state)
+  const shakeStartMsRef = useRef<number[]>([]);
+  const snowThinRef = useRef<number[]>([]);
+  const shedPoolRef = useRef<ShedClump[]>(
+    Array.from({ length: SHED_PARTICLE_COUNT }, () => ({
+      active: false,
+      x: 0,
+      y: 0,
+      z: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      scale: 0,
+    })),
+  );
+  const lastGlobalChimeRef = useRef(treeChimeCount);
   const dummy = useMemo(() => new THREE.Object3D(), []);
+
+  const triggerInstanceShake = (idx: number, notifyParent: boolean) => {
+    if (idx < 0 || idx >= instancedEvergreens.length) {
+      return;
+    }
+    const tree = instancedEvergreens[idx];
+
+    const now = performance.now();
+    const lastMs = shakeStartMsRef.current[idx] ?? -TREE_SHAKE_COOLDOWN_MS;
+    if (now - lastMs < TREE_SHAKE_COOLDOWN_MS) {
+      return;
+    }
+
+    shakeStartMsRef.current[idx] = now;
+    snowThinRef.current[idx] = 0.22;
+
+    if (!reducedMotion && effectsEnabled) {
+      const pool = shedPoolRef.current;
+      let spawned = 0;
+      for (let i = 0; i < pool.length && spawned < 6; i += 1) {
+        const slot = pool[i];
+        if (!slot.active) {
+          const angle = (spawned / 6) * Math.PI * 2 + idx;
+          slot.active = true;
+          slot.x = tree.x + Math.cos(angle) * 0.28 * tree.scale;
+          slot.y = 1.45 * tree.scale;
+          slot.z = tree.z + Math.sin(angle) * 0.28 * tree.scale;
+          slot.vx = Math.cos(angle) * 0.45;
+          slot.vy = -0.3;
+          slot.vz = Math.sin(angle) * 0.45;
+          slot.scale = 0.045 * tree.scale;
+          spawned += 1;
+        }
+      }
+    }
+
+    if (notifyParent) {
+      onTreeChime?.();
+    }
+  };
+
+  useEffect(() => {
+    if (treeChimeCount > lastGlobalChimeRef.current) {
+      lastGlobalChimeRef.current = treeChimeCount;
+      triggerInstanceShake(0, false);
+    }
+  });
 
   useEffect(() => {
     const trunks = trunkRef.current;
@@ -262,6 +343,93 @@ export function VillageTrees({
     br.instanceMatrix.needsUpdate = true;
   }, [barePlacements, dummy]);
 
+  useFrame((_state, delta) => {
+    const lower = lowerCanopyRef.current;
+    const upper = upperCanopyRef.current;
+    const snow = snowMantleRef.current;
+    const clampedDelta = Math.min(delta, 0.05);
+    const now = performance.now();
+
+    if (lower && upper && snow && !reducedMotion) {
+      let dirty = false;
+      for (let idx = 0; idx < instancedEvergreens.length; idx += 1) {
+        const startMs = shakeStartMsRef.current[idx] ?? 0;
+        const elapsed = (now - startMs) / 1000;
+        const snowFactor = snowThinRef.current[idx] ?? 1;
+        const shaking = startMs > 0 && elapsed < 1.1;
+
+        if (shaking || snowFactor < 0.995) {
+          dirty = true;
+          const tree = instancedEvergreens[idx];
+          const s = tree.scale;
+          const amplitude = shaking
+            ? Math.sin(elapsed * 24) * 0.065 * Math.exp(-elapsed * 3.8) * s
+            : 0;
+          const nextSnow = Math.min(1, snowFactor + clampedDelta * 0.14);
+          snowThinRef.current[idx] = nextSnow;
+
+          dummy.position.set(tree.x, 0.92 * s, tree.z);
+          dummy.scale.set(s, s, s);
+          dummy.rotation.set(0, tree.rotationY, amplitude);
+          dummy.updateMatrix();
+          lower.setMatrixAt(idx, dummy.matrix);
+
+          dummy.position.set(tree.x, 1.56 * s, tree.z);
+          dummy.scale.set(s * 0.72, s * 0.85, s * 0.72);
+          dummy.rotation.set(0, tree.rotationY + 0.4, amplitude * 1.15);
+          dummy.updateMatrix();
+          upper.setMatrixAt(idx, dummy.matrix);
+
+          dummy.position.set(tree.x, 1.66 * s, tree.z);
+          dummy.scale.set(s * 0.68 * nextSnow, s * 0.78 * nextSnow, s * 0.68 * nextSnow);
+          dummy.rotation.set(0, tree.rotationY + 0.4, amplitude * 1.15);
+          dummy.updateMatrix();
+          snow.setMatrixAt(idx, dummy.matrix);
+        }
+      }
+
+      if (dirty) {
+        lower.instanceMatrix.needsUpdate = true;
+        upper.instanceMatrix.needsUpdate = true;
+        snow.instanceMatrix.needsUpdate = true;
+      }
+    }
+
+    // Update pooled falling snow-shed clumps
+    const shed = snowShedRef.current;
+    if (shed) {
+      const pool = shedPoolRef.current;
+      let anyUpdated = false;
+      for (let i = 0; i < pool.length; i += 1) {
+        const p = pool[i];
+        if (p.active) {
+          anyUpdated = true;
+          p.vy -= 3.2 * clampedDelta;
+          p.x += p.vx * clampedDelta;
+          p.y += p.vy * clampedDelta;
+          p.z += p.vz * clampedDelta;
+          if (p.y <= 0.04) {
+            p.active = false;
+            dummy.scale.setScalar(0);
+          } else {
+            dummy.position.set(p.x, p.y, p.z);
+            dummy.scale.setScalar(p.scale);
+          }
+          dummy.rotation.set(0, 0, 0);
+          dummy.updateMatrix();
+          shed.setMatrixAt(i, dummy.matrix);
+        } else {
+          dummy.scale.setScalar(0);
+          dummy.updateMatrix();
+          shed.setMatrixAt(i, dummy.matrix);
+        }
+      }
+      if (anyUpdated) {
+        shed.instanceMatrix.needsUpdate = true;
+      }
+    }
+  });
+
   return (
     <group>
       {/* Interactive Central Village Pine */}
@@ -286,7 +454,7 @@ export function VillageTrees({
           ))
         : null}
 
-      {/* Instanced multi-tier conifers (tall spruce, medium fir, saplings) */}
+      {/* Instanced multi-tier conifers (clickable per instance for tree shake + snow shed) */}
       {instancedEvergreens.length > 0 ? (
         <>
           <instancedMesh args={[undefined, undefined, instancedEvergreens.length]} ref={trunkRef}>
@@ -295,6 +463,21 @@ export function VillageTrees({
           </instancedMesh>
           <instancedMesh
             args={[undefined, undefined, instancedEvergreens.length]}
+            onClick={(e) => {
+              if (typeof e.instanceId === 'number') {
+                e.stopPropagation();
+                triggerInstanceShake(e.instanceId, true);
+              }
+            }}
+            onPointerOut={() => {
+              document.body.style.cursor = 'auto';
+            }}
+            onPointerOver={(e) => {
+              if (onTreeChime) {
+                e.stopPropagation();
+                document.body.style.cursor = 'pointer';
+              }
+            }}
             ref={lowerCanopyRef}
           >
             <coneGeometry args={[0.58, 1.25, 7]} />
@@ -302,6 +485,12 @@ export function VillageTrees({
           </instancedMesh>
           <instancedMesh
             args={[undefined, undefined, instancedEvergreens.length]}
+            onClick={(e) => {
+              if (typeof e.instanceId === 'number') {
+                e.stopPropagation();
+                triggerInstanceShake(e.instanceId, true);
+              }
+            }}
             ref={upperCanopyRef}
           >
             <coneGeometry args={[0.46, 1.05, 7]} />
@@ -318,6 +507,10 @@ export function VillageTrees({
               emissiveIntensity={0.2}
               roughness={0.92}
             />
+          </instancedMesh>
+          <instancedMesh args={[undefined, undefined, SHED_PARTICLE_COUNT]} ref={snowShedRef}>
+            <sphereGeometry args={[1, 5, 5]} />
+            <meshBasicMaterial color={palette.snowHex} opacity={0.9} transparent />
           </instancedMesh>
         </>
       ) : null}

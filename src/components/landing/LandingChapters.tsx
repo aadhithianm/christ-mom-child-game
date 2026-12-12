@@ -6,6 +6,7 @@ import './landing.css';
 import { LandingHero } from './LandingHero';
 import { RegistrationChapter } from './RegistrationChapter';
 import { UnwrapChapter } from './UnwrapChapter';
+import { VillageActionsDock } from './VillageActionsDock';
 import { WaitingChapter } from './WaitingChapter';
 
 export interface LandingChaptersProps {
@@ -59,6 +60,8 @@ export function LandingChapters({ eventTitle, revealDisplay, current }: LandingC
       <RegistrationChapter />
       <WaitingChapter />
       <UnwrapChapter current={current} />
+
+      <VillageActionsDock ctaTo={current.ctaTo} />
     </div>
   );
 }

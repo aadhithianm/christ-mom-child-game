@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useReducedMotion } from '../world/capabilities';
 import {
   ChristmasInteractionContext,
+  type GroundPuffRequest,
   type PointerTarget,
   type ScrollChoreographyState,
   type SparkleBurstRequest,
@@ -10,6 +11,7 @@ import './interactions.css';
 
 const MAX_ACTIVE_BURSTS = 5;
 const BURST_LIFETIME_MS = 700;
+const INTERACTION_COOLDOWN_MS = 900;
 
 function isInteractiveTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) {
@@ -39,9 +41,24 @@ export function ChristmasInteractionProvider({ children }: ChristmasInteractionP
   const [isTouchDevice, setIsTouchDevice] = useState(false);
   const [bursts, setBursts] = useState<SparkleBurstRequest[]>([]);
   const [warmedLanterns, setWarmedLanterns] = useState<string[]>([]);
+  const [heroWindowsLit, setHeroWindowsLit] = useState(false);
+  const [chimneyPuffToken, setChimneyPuffToken] = useState(0);
+  const [skyStarToken, setSkyStarToken] = useState(0);
+  const [groundPuff, setGroundPuff] = useState<GroundPuffRequest>({ token: 0, x: 0, z: 2.2 });
   const [treeChimeCount, setTreeChimeCount] = useState(0);
   const [sleighWaveToken, setSleighWaveToken] = useState(0);
   const [playNote, setPlayNote] = useState<string | null>(null);
+  const cooldownRef = useRef<Record<string, number>>({});
+
+  const canTriggerCooldown = useCallback((key: string): boolean => {
+    const now = performance.now();
+    const last = cooldownRef.current[key] ?? -INTERACTION_COOLDOWN_MS;
+    if (now - last < INTERACTION_COOLDOWN_MS) {
+      return false;
+    }
+    cooldownRef.current[key] = now;
+    return true;
+  }, []);
 
   const pointerRef = useRef<PointerTarget>({
     x: 0,
@@ -143,14 +160,62 @@ export function ChristmasInteractionProvider({ children }: ChristmasInteractionP
   }, []);
 
   const triggerTreeChime = useCallback(() => {
+    if (!canTriggerCooldown('tree')) {
+      return;
+    }
     setTreeChimeCount((prev) => prev + 1);
-    setPlayNote('Golden ornaments chimed around the central village pine.');
-  }, []);
+    setPlayNote('Evergreen boughs shook loose a soft flurry of snow.');
+  }, [canTriggerCooldown]);
 
   const requestSleighWave = useCallback(() => {
+    if (!canTriggerCooldown('sleigh')) {
+      return;
+    }
     setSleighWaveToken((prev) => prev + 1);
-    setPlayNote('Santa waved back from the sleigh above the snowy square.');
-  }, []);
+    setPlayNote('Santa waved back from the sleigh as the reindeer picked up pace.');
+  }, [canTriggerCooldown]);
+
+  const toggleHeroWindows = useCallback(() => {
+    if (!canTriggerCooldown('windows')) {
+      return;
+    }
+    setHeroWindowsLit((prev) => {
+      const next = !prev;
+      setPlayNote(
+        next
+          ? 'Cottage windows glowed warmly for the snowy street.'
+          : 'Cottage windows dimmed back to quiet twilight.',
+      );
+      return next;
+    });
+  }, [canTriggerCooldown]);
+
+  const triggerChimneyPuff = useCallback(() => {
+    if (!canTriggerCooldown('chimney')) {
+      return;
+    }
+    setChimneyPuffToken((prev) => prev + 1);
+    setPlayNote('Warm chimney embers drifted up into the night air.');
+  }, [canTriggerCooldown]);
+
+  const triggerSkyStar = useCallback(() => {
+    if (!canTriggerCooldown('sky')) {
+      return;
+    }
+    setSkyStarToken((prev) => prev + 1);
+    setPlayNote('A winter shooting star crossed above cottage valley.');
+  }, [canTriggerCooldown]);
+
+  const triggerGroundSnowPuff = useCallback(
+    (x = 0, z = 2.2) => {
+      if (!canTriggerCooldown('ground')) {
+        return;
+      }
+      setGroundPuff((prev) => ({ token: prev.token + 1, x, z }));
+      setPlayNote('Fresh powder puffed softly along the snowbank.');
+    },
+    [canTriggerCooldown],
+  );
 
   // Viewport-normalized desktop mouse tracking across full-page scroll
   useEffect(() => {
@@ -225,6 +290,14 @@ export function ChristmasInteractionProvider({ children }: ChristmasInteractionP
         setEffectsEnabled,
         warmedLanterns,
         toggleLantern,
+        heroWindowsLit,
+        toggleHeroWindows,
+        chimneyPuffToken,
+        triggerChimneyPuff,
+        skyStarToken,
+        triggerSkyStar,
+        groundPuff,
+        triggerGroundSnowPuff,
         treeChimeCount,
         triggerTreeChime,
         sleighWaveToken,

@@ -1,5 +1,5 @@
 import { type RefObject, useEffect, useMemo, useState } from 'react';
-import type { ScrollChoreographyState } from '../interactions';
+import type { GroundPuffRequest, ScrollChoreographyState } from '../interactions';
 import { useOptionalGlbScene } from './glbAssets';
 import { createProceduralWorldTextures } from './proceduralTextures';
 import { getScenePalette, type ScenePalette } from './scenePalette';
@@ -25,8 +25,16 @@ interface VillageEnvironmentProps {
   effectsEnabled?: boolean;
   scrollRef?: RefObject<ScrollChoreographyState>;
   warmedLanterns?: readonly string[];
+  heroWindowsLit?: boolean;
+  chimneyPuffToken?: number;
+  skyStarToken?: number;
+  groundPuff?: GroundPuffRequest;
   treeChimeCount?: number;
   onToggleLantern?: (lanternId: string) => void;
+  onToggleWindows?: () => void;
+  onChimneyPuff?: () => void;
+  onSkyStar?: () => void;
+  onGroundSnowPuff?: (x: number, z: number) => void;
   onTreeChime?: () => void;
 }
 
@@ -104,8 +112,16 @@ export function VillageEnvironment({
   effectsEnabled = true,
   scrollRef,
   warmedLanterns = [],
+  heroWindowsLit = false,
+  chimneyPuffToken = 0,
+  skyStarToken = 0,
+  groundPuff,
   treeChimeCount = 0,
   onToggleLantern,
+  onToggleWindows,
+  onChimneyPuff,
+  onSkyStar,
+  onGroundSnowPuff,
   onTreeChime,
 }: VillageEnvironmentProps) {
   const palette = useMemo(() => getScenePalette(), []);
@@ -148,18 +164,26 @@ export function VillageEnvironment({
     <group>
       <SnowSystem
         effectsEnabled={effectsEnabled}
+        groundPuff={groundPuff}
         isMobile={isMobile}
         isPaused={isPaused}
+        onGroundSnowPuff={onGroundSnowPuff}
+        onSkyStar={onSkyStar}
         reducedMotion={reducedMotion}
+        skyStarToken={skyStarToken}
       />
 
       {/* Foreground Hero Delivery House */}
       <HeroDeliveryHouse
+        chimneyPuffToken={chimneyPuffToken}
         effectsEnabled={effectsEnabled}
+        heroWindowsLit={heroWindowsLit}
         isPaused={isPaused}
         lanternWarmthCount={warmedLanterns.length}
         materials={houseMaterials}
         mode={mode}
+        onChimneyPuff={onChimneyPuff}
+        onToggleWindows={onToggleWindows}
         palette={palette}
         reducedMotion={reducedMotion}
         scrollRef={scrollRef}
@@ -206,6 +230,7 @@ export function VillageEnvironment({
       />
 
       <VillageTrees
+        effectsEnabled={effectsEnabled}
         isMobile={isMobile}
         onTreeChime={onTreeChime}
         palette={palette}
