@@ -118,19 +118,6 @@
   color: var(--color-muted-sage, #9da99f);
 }
 
-.village-frame {
-  border: 1px solid rgba(214, 173, 96, 0.28);
-  border-radius: 0.625rem;
-  background-color: var(--color-deep-forest, #09251d);
-  padding: 1rem;
-}
-
-.village-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
 .steps-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

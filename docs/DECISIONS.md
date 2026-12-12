@@ -49,3 +49,8 @@ These decisions are frozen unless the product owner explicitly changes them.
 - **Routing:** `HashRouter` from `react-router-dom` to support root and nested routes on GitHub Pages without server rewrite rules.
 - **Vite base path:** Configurable via `VITE_BASE_PATH` (defaults to `/` for local development and tests; set to `/christ-mom-child-game/` in CI/GitHub Pages production builds).
 - **Quality tooling:** Prettier, ESLint (strict TypeScript + React Hooks + `jsx-a11y`), `tsc -b --noEmit`, and Vitest + Testing Library (`jsdom`).
+
+## Phase 03 3D world decisions
+
+- **3D libraries:** Added `three`, `@react-three/fiber`, `@react-three/drei`, `gsap`, and `@types/three`, strictly lazy-loaded via `React.lazy` into the async `VillageCanvas` chunk so registration and admin routes pay zero 3D bundle cost.
+- **3D asset strategy:** Built cohesive, repository-authored procedural Three.js geometry for the village, Santa, sleigh, reindeer, and envelope (`docs/THREE_JS_ASSETS.md`) so the world works offline with zero third-party licensing risk or external asset fetches; external `.glb` models can replace individual rig components later without changing `ChristmasWorldScene` props.
