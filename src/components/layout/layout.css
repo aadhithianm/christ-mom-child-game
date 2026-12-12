@@ -106,13 +106,21 @@
 }
 
 .cc-nav {
-  display: none;
+  display: block;
   border-top: var(--border-hairline, 1px solid rgba(214, 173, 96, 0.2));
   padding-top: 0.5rem;
 }
 
-.cc-nav--open {
-  display: block;
+@media (max-width: 47.99rem) {
+  .cc-shell-header-inner:not(.cc-shell-header-inner--admin) .cc-nav:not(.cc-nav--open) {
+    display: none;
+  }
+}
+
+@media (max-width: 63.99rem) {
+  .cc-nav--admin:not(.cc-nav--open) {
+    display: none;
+  }
 }
 
 .cc-nav-list {

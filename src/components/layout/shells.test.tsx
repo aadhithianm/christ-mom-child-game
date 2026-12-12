@@ -138,6 +138,13 @@ describe('StudentShell', () => {
     );
     expect(nav).toHaveClass('cc-nav--open');
 
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Open navigation menu' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(nav).not.toHaveClass('cc-nav--open');
+
     await user.click(screen.getByRole('button', { name: 'Dismiss Santa message' }));
     expect(screen.queryByText('Check your inbox, my friend!')).not.toBeInTheDocument();
   });
