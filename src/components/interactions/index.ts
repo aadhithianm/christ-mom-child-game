@@ -1,3 +1,4 @@
+export { InteractionPreferences } from './InteractionPreferences';
 export {
   ChristmasInteractionProvider,
   type ChristmasInteractionProviderProps,

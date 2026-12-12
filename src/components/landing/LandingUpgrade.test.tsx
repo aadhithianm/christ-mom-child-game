@@ -94,5 +94,12 @@ describe('Landing Page Three-Layer Upgrade (Prompts 01 & 02)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Wave to Santa' }));
     expect(screen.getByText(/santa waved back from the sleigh/i)).toBeInTheDocument();
+
+    // Explicit Calm mode / Effects preference toggle
+    const calmBtn = screen.getByRole('button', { name: 'Calm mode' });
+    expect(calmBtn).toHaveAttribute('aria-pressed', 'false');
+    await user.click(calmBtn);
+    const enableBtn = screen.getByRole('button', { name: 'Enable effects' });
+    expect(enableBtn).toHaveAttribute('aria-pressed', 'true');
   });
 });

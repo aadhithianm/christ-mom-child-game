@@ -4,7 +4,7 @@
 .cc-landing-page .cc-shell-footer {
   position: relative;
   z-index: 4;
-  background-color: rgba(9, 37, 29, 0.88);
+  background-color: rgba(9, 37, 29, 0.9);
 }
 
 .cc-landing-page .cc-shell-main {
@@ -17,7 +17,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: clamp(3rem, 8vh, 6rem);
+  gap: clamp(2.5rem, 6.5vh, 4.75rem);
   padding-bottom: 2.5rem;
 }
 
@@ -28,15 +28,62 @@
   box-shadow: 0 12px 32px rgba(3, 14, 11, 0.45);
 }
 
+.cc-chapter-rail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.55rem 0.95rem;
+  border-radius: var(--radius-md, 0.5rem);
+}
+
+.cc-chapter-rail-active {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-gold, #d6ad60);
+}
+
+.cc-chapter-rail-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.cc-chapter-pill {
+  padding: 0.2rem 0.55rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(214, 173, 96, 0.22);
+  font-size: 0.75rem;
+  color: var(--color-muted-sage, #9da99f);
+}
+
+.cc-chapter-pill--active {
+  border-color: var(--color-gold, #d6ad60);
+  background-color: rgba(214, 173, 96, 0.14);
+  color: var(--color-ivory, #f8f2e7);
+  font-weight: 600;
+}
+
 .cc-landing-hero-card {
-  max-width: 40rem;
+  max-width: 37rem;
 }
 
 .cc-landing-chapter-band {
-  min-height: 52svh;
+  min-height: 60svh;
   display: flex;
   flex-direction: column;
   justify-content: center;
+}
+
+.cc-landing-chapter-band--hero {
+  min-height: 68svh;
 }
 
 .cc-landing-chapter-band--right {
@@ -52,6 +99,11 @@
   max-width: 52rem;
 }
 
+.cc-chapter-panel {
+  border-radius: var(--radius-md, 0.5rem);
+  padding: 1.35rem;
+}
+
 .cc-play-bar {
   display: flex;
   flex-wrap: wrap;
@@ -59,9 +111,9 @@
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.85rem 1rem;
-  border: 1px solid rgba(214, 173, 96, 0.32);
+  border: 1px solid rgba(214, 173, 96, 0.28);
   border-radius: var(--radius-md, 0.5rem);
-  background-color: rgba(18, 55, 42, 0.84);
+  background-color: rgba(18, 55, 42, 0.78);
 }
 
 .cc-play-actions {
@@ -77,7 +129,8 @@
 }
 
 @media (max-width: 768px) {
-  .cc-landing-chapter-band {
+  .cc-landing-chapter-band,
+  .cc-landing-chapter-band--hero {
     min-height: auto;
   }
 
@@ -86,7 +139,12 @@
   }
 
   .cc-landing-hero-card,
-  .cc-landing-chapter-card {
+  .cc-landing-chapter-card,
+  .cc-landing-chapter-card--wide {
     max-width: 100%;
+  }
+
+  .cc-chapter-rail-list {
+    display: none;
   }
 }
