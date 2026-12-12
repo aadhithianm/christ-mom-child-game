@@ -2,6 +2,7 @@ dist/
 coverage/
 node_modules/
 .vite/
+supabase/.temp/
 public/
 package-lock.json
 docs/
