@@ -24,6 +24,8 @@
     "supabase/functions/_shared/registrationCore.ts",
     "supabase/functions/_shared/registrationCore.test.ts",
     "supabase/functions/_shared/adminCore.ts",
-    "supabase/functions/_shared/adminCore.test.ts"
+    "supabase/functions/_shared/adminCore.test.ts",
+    "supabase/functions/_shared/revealCore.ts",
+    "supabase/functions/_shared/revealCore.test.ts"
   ]
 }

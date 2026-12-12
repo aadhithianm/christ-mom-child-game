@@ -589,3 +589,242 @@ export async function resolvePostLockWithdrawal(
   const row = rpcResult.data[0] as { remaining_count: number };
   return { remainingCount: row.remaining_count };
 }
+
+export interface AdminRevealStatus {
+  eventName: string;
+  assignmentsLocked: boolean;
+  revealAtUtc: string | null;
+  timezone: string;
+  revealAutoEnabled: boolean;
+  revealActivatedAt: string | null;
+}
+
+export function localDateTimeInTimezoneToUtcIso(
+  dateStr: string,
+  timeStr: string,
+  timeZone: string,
+): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || !/^\d{2}:\d{2}$/.test(timeStr)) {
+    return null;
+  }
+
+  const guessMs = Date.parse(`${dateStr}T${timeStr}:00.000Z`);
+  if (Number.isNaN(guessMs)) {
+    return null;
+  }
+
+  try {
+    const formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    });
+
+    const getOffsetMs = (utcMs: number): number => {
+      const parts = formatter.formatToParts(new Date(utcMs));
+      const map = new Map<string, string>();
+      for (const p of parts) {
+        map.set(p.type, p.value);
+      }
+      const yr = map.get('year') ?? '1970';
+      const mo = map.get('month') ?? '01';
+      const da = map.get('day') ?? '01';
+      const hrRaw = map.get('hour') ?? '00';
+      const hr = hrRaw === '24' ? '00' : hrRaw;
+      const mi = map.get('minute') ?? '00';
+      const se = map.get('second') ?? '00';
+      const zonedAsUtc = Date.parse(`${yr}-${mo}-${da}T${hr}:${mi}:${se}.000Z`);
+      return zonedAsUtc - utcMs;
+    };
+
+    const firstPass = guessMs - getOffsetMs(guessMs);
+    const secondPass = guessMs - getOffsetMs(firstPass);
+    return new Date(secondPass).toISOString();
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchAdminRevealStatus(): Promise<AdminRevealStatus> {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error('Supabase client is not configured.');
+  }
+
+  const rpcResult = (await client.rpc('admin_get_reveal_status')) as {
+    data: unknown;
+    error: { message: string } | null;
+  };
+
+  if (rpcResult.error || !Array.isArray(rpcResult.data) || rpcResult.data.length === 0) {
+    throw new Error(rpcResult.error?.message ?? 'Unable to load reveal settings.');
+  }
+
+  const row = rpcResult.data[0] as {
+    event_name: string;
+    assignments_locked: boolean;
+    reveal_at_utc: string | null;
+    timezone: string;
+    reveal_auto_enabled: boolean;
+    reveal_activated_at: string | null;
+  };
+
+  return {
+    eventName: row.event_name,
+    assignmentsLocked: row.assignments_locked,
+    revealAtUtc: row.reveal_at_utc,
+    timezone: row.timezone,
+    revealAutoEnabled: row.reveal_auto_enabled,
+    revealActivatedAt: row.reveal_activated_at,
+  };
+}
+
+export async function scheduleAdminReveal(params: {
+  revealAtUtc: string;
+  timezone: string;
+  autoEnabled: boolean;
+}): Promise<{ revealAtUtc: string; timezone: string; revealAutoEnabled: boolean }> {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error('Supabase client is not configured.');
+  }
+
+  const rpcResult = (await client.rpc('admin_schedule_reveal', {
+    p_reveal_at_utc: params.revealAtUtc,
+    p_timezone: params.timezone,
+    p_auto_enabled: params.autoEnabled,
+  })) as {
+    data: unknown;
+    error: { message: string } | null;
+  };
+
+  if (rpcResult.error || !Array.isArray(rpcResult.data) || rpcResult.data.length === 0) {
+    throw new Error(rpcResult.error?.message ?? 'Unable to save reveal schedule.');
+  }
+
+  const row = rpcResult.data[0] as {
+    reveal_at_utc: string;
+    timezone: string;
+    reveal_auto_enabled: boolean;
+  };
+
+  return {
+    revealAtUtc: row.reveal_at_utc,
+    timezone: row.timezone,
+    revealAutoEnabled: row.reveal_auto_enabled,
+  };
+}
+
+export async function activateAdminRevealNow(): Promise<{
+  alreadyActive: boolean;
+  revealActivatedAt: string;
+  queuedCount: number;
+  delivery: { attempted: number; sent: number; failed: number };
+}> {
+  const client = getSupabaseClient();
+  const config = getSupabaseConfig();
+  if (!client || !config) {
+    throw new Error('Supabase client is not configured.');
+  }
+
+  const { data: sessionData } = await client.auth.getSession();
+  const accessToken = sessionData.session?.access_token;
+  if (!accessToken) {
+    throw new Error('Administrator session expired. Please sign in again.');
+  }
+
+  const response = await fetch(`${config.url}/functions/v1/activate-reveal`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: config.anonKey,
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ mode: 'manual' }),
+  });
+
+  const payload = (await response.json().catch(() => null)) as {
+    status?: string;
+    message?: string;
+    alreadyActive?: boolean;
+    revealActivatedAt?: string;
+    queuedCount?: number;
+    delivery?: { attempted: number; sent: number; failed: number };
+  } | null;
+
+  if (!response.ok || payload?.status !== 'activated' || !payload.revealActivatedAt) {
+    throw new Error(payload?.message ?? 'Unable to activate reveal.');
+  }
+
+  return {
+    alreadyActive: Boolean(payload.alreadyActive),
+    revealActivatedAt: payload.revealActivatedAt,
+    queuedCount: payload.queuedCount ?? 0,
+    delivery: payload.delivery ?? { attempted: 0, sent: 0, failed: 0 },
+  };
+}
+
+export async function retryAdminFailedNotifications(notificationId?: string): Promise<{
+  requeuedCount: number;
+  delivery: { attempted: number; sent: number; failed: number };
+}> {
+  const client = getSupabaseClient();
+  const config = getSupabaseConfig();
+  if (!client || !config) {
+    throw new Error('Supabase client is not configured.');
+  }
+
+  const rpcResult = (await client.rpc('admin_retry_failed_notifications', {
+    p_notification_id: notificationId ?? null,
+  })) as {
+    data: unknown;
+    error: { message: string } | null;
+  };
+
+  if (rpcResult.error || !Array.isArray(rpcResult.data) || rpcResult.data.length === 0) {
+    throw new Error(rpcResult.error?.message ?? 'Unable to requeue failed notifications.');
+  }
+
+  const row = rpcResult.data[0] as { requeued_count: number };
+
+  const { data: sessionData } = await client.auth.getSession();
+  const accessToken = sessionData.session?.access_token;
+  if (!accessToken) {
+    throw new Error('Administrator session expired. Please sign in again.');
+  }
+
+  const response = await fetch(`${config.url}/functions/v1/dispatch-notifications`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: config.anonKey,
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({}),
+  });
+
+  const payload = (await response.json().catch(() => null)) as {
+    attempted?: number;
+    sent?: number;
+    failed?: number;
+    message?: string;
+  } | null;
+
+  if (!response.ok) {
+    throw new Error(payload?.message ?? 'Notification retry dispatch failed.');
+  }
+
+  return {
+    requeuedCount: row.requeued_count,
+    delivery: {
+      attempted: payload?.attempted ?? 0,
+      sent: payload?.sent ?? 0,
+      failed: payload?.failed ?? 0,
+    },
+  };
+}

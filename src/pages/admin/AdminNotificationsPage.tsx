@@ -9,6 +9,7 @@ import {
 import {
   fetchAdminNotifications,
   fetchAdminOverview,
+  retryAdminFailedNotifications,
   type AdminNotificationRow,
   type AdminOverviewData,
 } from '../../lib/adminApi';
@@ -298,6 +299,11 @@ function LiveAdminNotifications() {
   const [overview, setOverview] = useState<AdminOverviewData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [retryBanner, setRetryBanner] = useState<{
+    tone: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -321,6 +327,26 @@ function LiveAdminNotifications() {
     void loadData();
   }, [loadData]);
 
+  async function handleRetry(notificationId?: string) {
+    setRetryingId(notificationId ?? 'all');
+    setRetryBanner(null);
+    try {
+      const res = await retryAdminFailedNotifications(notificationId);
+      setRetryBanner({
+        tone: 'success',
+        text: `Requeued ${String(res.requeuedCount)} failed delivery item(s): ${String(res.delivery.sent)} sent, ${String(res.delivery.failed)} failed.`,
+      });
+      await loadData();
+    } catch (err: unknown) {
+      setRetryBanner({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Unable to retry failed deliveries.',
+      });
+    } finally {
+      setRetryingId(null);
+    }
+  }
+
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
   return (
@@ -329,10 +355,23 @@ function LiveAdminNotifications() {
         <p className="page-eyebrow">Admin · Email Outbox</p>
         <h1 className="page-heading">Notifications &amp; Delivery Status</h1>
         <p className="page-lead">
-          Monitor registration confirmation and reveal notification delivery. Retry dispatch
-          controls for reveal notifications activate in Phase 08. No reminder emails are sent.
+          Monitor registration confirmation and reveal notification delivery. Retry failed
+          deliveries safely without duplicating logical notifications or rolling back reveal
+          activation. No reminder emails are sent.
         </p>
       </header>
+
+      {retryBanner && (
+        <Alert
+          onDismiss={() => {
+            setRetryBanner(null);
+          }}
+          title={retryBanner.tone === 'success' ? 'Retry completed' : 'Retry failed'}
+          tone={retryBanner.tone}
+        >
+          {retryBanner.text}
+        </Alert>
+      )}
 
       <section aria-label="Notification delivery summary" className="stats-grid">
         <Card eyebrow="Sent" padding="md" tone="forest">
@@ -374,6 +413,16 @@ function LiveAdminNotifications() {
                 <option value="failed">Failed</option>
               </select>
             </div>
+
+            <Button
+              disabled={retryingId !== null || (overview?.notificationsFailed ?? 0) === 0}
+              loading={retryingId === 'all'}
+              onClick={() => void handleRetry()}
+              size="sm"
+              variant="secondary"
+            >
+              Retry all failed
+            </Button>
           </div>
 
           {loading ? (
@@ -424,6 +473,7 @@ function LiveAdminNotifications() {
                       <th scope="col">Status</th>
                       <th scope="col">Attempts</th>
                       <th scope="col">Last Note</th>
+                      <th scope="col">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -447,6 +497,21 @@ function LiveAdminNotifications() {
                         </td>
                         <td>{row.attempts}</td>
                         <td>{row.lastError ?? (row.sentAt ? 'Delivered' : 'Queued')}</td>
+                        <td>
+                          {row.deliveryState === 'failed' ? (
+                            <Button
+                              disabled={retryingId !== null}
+                              loading={retryingId === row.id}
+                              onClick={() => void handleRetry(row.id)}
+                              size="sm"
+                              variant="secondary"
+                            >
+                              Retry
+                            </Button>
+                          ) : (
+                            <span className="muted-note">—</span>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
