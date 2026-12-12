@@ -25,9 +25,9 @@ All five `.glb` files in `public/model/` are original procedural geometry export
 | Asset ID | Component | Source & Licence | Notes |
 | --- | --- | --- | --- |
 | `starter-glb-pack` | `public/model/*.glb` | Original procedural geometry (repository-owned, `ASSET_MANIFEST.json`) | Lazy-loaded at `${BASE_URL}model/<file>.glb`; procedural fallbacks render while streaming or on failure. |
-| `village-terrain` | `src/components/world/SnowSystem.tsx` | Original procedural Three.js geometry (repository-owned) | Snowy ground plane, snow path ring, distant rolling winter hills. |
-| `village-houses` | `src/components/world/VillageEnvironment.tsx` | Procedural geometry + `christmas_cottage.glb` (repository-owned) | Hero house with animatable windows/doorstep; varied village houses. |
-| `village-pine-trees` | `src/components/world/VillageEnvironment.tsx` | Procedural `InstancedMesh` + `snow_covered_pine.glb` | Grouped forest tiers and central interactive pine. |
+| `village-terrain` | `src/components/world/SnowSystem.tsx` | Original procedural Three.js geometry (repository-owned) | Snowy ground plane, stone path, multi-depth distant rolling winter hills |
+| `village-houses` | `src/components/world/VillageHouses.tsx` | Procedural geometry + `christmas_cottage.glb` (repository-owned) | Hero house with animatable windows/doorstep; two-storey dormer house, long porch cabin, bell chapel, A-frame chalet, and GLB cottage arc using shared palette materials |
+| `village-pine-trees` | `src/components/world/VillageTrees.tsx` | Procedural `InstancedMesh` + `snow_covered_pine.glb` | Instanced multi-tier spruce/fir/sapling conifers (with per-instance tint jitter & separate snow mantles), instanced bare winter trees, and normalized GLB pines |
 | `village-lanterns` | `src/components/world/VillageEnvironment.tsx` | Original procedural Three.js geometry (repository-owned) | Pathway lanterns (`west`, `east`) with toggleable emissive warmth. |
 | `village-snowfield` | `src/components/world/SnowSystem.tsx` | Original procedural Three.js `InstancedMesh` (repository-owned) | 80 snowflakes on desktop; 36 on mobile. |
 | `santa-sleigh-rig` | `src/components/world/SantaSleighRig.tsx` | `santa_sleigh.glb` + `santa_claus.glb` + `reindeer.glb` + fallbacks | Scrubbed flight path, procedural arm wave, gold trail, doorstep gift/envelope. |

@@ -1,0 +1,454 @@
+import { useFrame } from '@react-three/fiber';
+import { type RefObject, useMemo, useRef } from 'react';
+import * as THREE from 'three';
+import type { ScrollChoreographyState } from '../interactions';
+import { getRadialGlowTexture } from './radialGlowTexture';
+import type { ScenePalette } from './scenePalette';
+import { computeWindowWarmth } from './scrollTimeline';
+import type { SharedHouseMaterials } from './villageLayout';
+import type { WorldSceneMode } from './VillageStaticFallback';
+
+/**
+ * Code-built Hero Delivery Cottage centered at [0, 0, 0]:
+ * starts dark under snowy moonlight and transitions window glass & doorstep
+ * lantern warmth deterministically from 0.68 -> 0.80 as Santa delivers the gift.
+ */
+export function HeroDeliveryHouse({
+  mode,
+  palette,
+  materials,
+  scrollRef,
+  lanternWarmthCount,
+}: {
+  mode: WorldSceneMode;
+  palette: ScenePalette;
+  materials: SharedHouseMaterials;
+  scrollRef?: RefObject<ScrollChoreographyState>;
+  lanternWarmthCount: number;
+}) {
+  const leftWindowMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const rightWindowMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const transomMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const doorstepGlowRef = useRef<THREE.SpriteMaterial>(null);
+
+  const offColor = useMemo(() => new THREE.Color(palette.windowOffHex), [palette.windowOffHex]);
+  const onColor = useMemo(() => new THREE.Color(palette.windowOnHex), [palette.windowOnHex]);
+  const workingColor = useMemo(() => new THREE.Color(), []);
+  const glowMap = useMemo(() => getRadialGlowTexture(), []);
+
+  useFrame(() => {
+    const baseWarmth =
+      mode === 'waiting'
+        ? 0.8
+        : scrollRef
+          ? computeWindowWarmth(scrollRef.current.smoothedProgress)
+          : 0;
+    const totalWarmth = Math.min(1.2, baseWarmth + lanternWarmthCount * 0.12);
+
+    workingColor.copy(offColor).lerp(onColor, Math.min(1, totalWarmth));
+
+    for (const mat of [
+      leftWindowMatRef.current,
+      rightWindowMatRef.current,
+      transomMatRef.current,
+    ]) {
+      if (mat) {
+        mat.color.copy(workingColor);
+        mat.emissive.copy(onColor);
+        mat.emissiveIntensity = totalWarmth * 1.9;
+      }
+    }
+
+    if (doorstepGlowRef.current) {
+      doorstepGlowRef.current.opacity = totalWarmth * 0.45;
+    }
+  });
+
+  return (
+    <group position={[0, 0, 0]}>
+      <mesh material={materials.forestWall} position={[0, 0.1, 0]}>
+        <boxGeometry args={[2.55, 0.2, 1.95]} />
+      </mesh>
+      <mesh material={materials.plaster} position={[0, 0.86, 0]}>
+        <boxGeometry args={[2.35, 1.32, 1.78]} />
+      </mesh>
+
+      {/* Pitched cranberry roof + snow cap */}
+      <mesh
+        material={materials.cranberryRoof}
+        position={[0, 1.95, 0]}
+        rotation={[0, Math.PI / 4, 0]}
+        scale={[1.28, 1, 1.05]}
+      >
+        <coneGeometry args={[1.5, 1.0, 4]} />
+      </mesh>
+      <mesh
+        material={materials.snow}
+        position={[0, 2.02, 0]}
+        rotation={[0, Math.PI / 4, 0]}
+        scale={[1.22, 0.94, 1.0]}
+      >
+        <coneGeometry args={[1.42, 0.92, 4]} />
+      </mesh>
+
+      {/* Brick chimney + snow cap */}
+      <mesh material={materials.cranberryRoof} position={[0.68, 2.02, -0.22]}>
+        <boxGeometry args={[0.3, 0.82, 0.3]} />
+      </mesh>
+      <mesh material={materials.snow} position={[0.68, 2.45, -0.22]}>
+        <boxGeometry args={[0.36, 0.08, 0.36]} />
+      </mesh>
+
+      {/* Snow-trimmed doorstep landing pad + stone step */}
+      <mesh material={materials.snow} position={[0, 0.06, 1.34]}>
+        <boxGeometry args={[1.08, 0.12, 0.68]} />
+      </mesh>
+      <mesh material={materials.stone} position={[0, 0.03, 1.72]}>
+        <boxGeometry args={[0.88, 0.06, 0.24]} />
+      </mesh>
+
+      {/* Front wood door, festive wreath, and transom light */}
+      <mesh material={materials.wood} position={[0, 0.56, 0.9]}>
+        <boxGeometry args={[0.48, 0.88, 0.06]} />
+      </mesh>
+      <mesh material={materials.forestWall} position={[0, 0.72, 0.94]}>
+        <torusGeometry args={[0.13, 0.03, 8, 18]} />
+      </mesh>
+      <mesh material={materials.cranberryRoof} position={[0, 0.6, 0.94]}>
+        <sphereGeometry args={[0.03, 8, 8]} />
+      </mesh>
+      <mesh position={[0, 1.12, 0.9]}>
+        <planeGeometry args={[0.36, 0.14]} />
+        <meshStandardMaterial color={palette.windowOffHex} ref={transomMatRef} />
+      </mesh>
+
+      {/* Left & right mullioned cottage windows */}
+      {[-0.68, 0.68].map((xOffset, idx) => (
+        <group key={xOffset} position={[xOffset, 0.78, 0.9]}>
+          <mesh material={materials.wood} position={[0, 0, -0.01]}>
+            <boxGeometry args={[0.52, 0.52, 0.04]} />
+          </mesh>
+          <mesh position={[0, 0, 0.015]}>
+            <planeGeometry args={[0.4, 0.4]} />
+            <meshStandardMaterial
+              color={palette.windowOffHex}
+              ref={idx === 0 ? leftWindowMatRef : rightWindowMatRef}
+            />
+          </mesh>
+          <mesh material={materials.wood} position={[0, 0, 0.025]}>
+            <boxGeometry args={[0.03, 0.42, 0.02]} />
+          </mesh>
+          <mesh material={materials.wood} position={[0, 0, 0.025]}>
+            <boxGeometry args={[0.42, 0.03, 0.02]} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Soft radial additive window-spill halo */}
+      <sprite position={[0, 0.72, 1.25]} scale={[2.6, 1.6, 1]}>
+        <spriteMaterial
+          blending={THREE.AdditiveBlending}
+          color={palette.warmGlowHex}
+          depthWrite={false}
+          map={glowMap}
+          opacity={0}
+          ref={doorstepGlowRef}
+          transparent
+        />
+      </sprite>
+    </group>
+  );
+}
+
+export function BackgroundGlbCottage({
+  position,
+  rotationY = 0,
+  materials,
+  glbTemplate,
+}: {
+  position: [number, number, number];
+  rotationY?: number;
+  materials: SharedHouseMaterials;
+  glbTemplate: THREE.Group | null;
+}) {
+  const cloned = useMemo(() => (glbTemplate ? glbTemplate.clone(true) : null), [glbTemplate]);
+
+  if (cloned) {
+    return (
+      <group position={position} rotation={[0, rotationY, 0]} scale={[0.72, 0.72, 0.72]}>
+        <primitive object={cloned} />
+      </group>
+    );
+  }
+
+  return (
+    <group position={position} rotation={[0, rotationY, 0]} scale={[0.82, 0.82, 0.82]}>
+      <mesh material={materials.forestWall} position={[0, 0.55, 0]}>
+        <boxGeometry args={[1.6, 1.1, 1.3]} />
+      </mesh>
+      <mesh
+        material={materials.cranberryRoof}
+        position={[0, 1.45, 0]}
+        rotation={[0, Math.PI / 4, 0]}
+      >
+        <coneGeometry args={[1.28, 0.85, 4]} />
+      </mesh>
+      <mesh material={materials.snow} position={[0, 1.52, 0]} rotation={[0, Math.PI / 4, 0]}>
+        <coneGeometry args={[1.18, 0.78, 4]} />
+      </mesh>
+      <mesh material={materials.warmWindow} position={[-0.38, 0.62, 0.66]}>
+        <planeGeometry args={[0.32, 0.34]} />
+      </mesh>
+      <mesh material={materials.warmWindow} position={[0.38, 0.62, 0.66]}>
+        <planeGeometry args={[0.32, 0.34]} />
+      </mesh>
+    </group>
+  );
+}
+
+/** Variant 1: Two-storey alpine townhouse with gable roof dormer and tall chimney */
+export function TwoStoreyDormerHouse({
+  position,
+  rotationY = 0,
+  materials,
+}: {
+  position: [number, number, number];
+  rotationY?: number;
+  materials: SharedHouseMaterials;
+}) {
+  return (
+    <group position={position} rotation={[0, rotationY, 0]}>
+      <mesh material={materials.stone} position={[0, 0.08, 0]}>
+        <boxGeometry args={[1.95, 0.16, 1.6]} />
+      </mesh>
+      <mesh material={materials.plaster} position={[0, 0.98, 0]}>
+        <boxGeometry args={[1.8, 1.65, 1.45]} />
+      </mesh>
+      <mesh
+        material={materials.forestRoof}
+        position={[0, 2.2, 0]}
+        rotation={[0, Math.PI / 4, 0]}
+        scale={[1.2, 1, 1]}
+      >
+        <coneGeometry args={[1.28, 0.95, 4]} />
+      </mesh>
+      <mesh
+        material={materials.snow}
+        position={[0, 2.26, 0]}
+        rotation={[0, Math.PI / 4, 0]}
+        scale={[1.14, 0.94, 0.95]}
+      >
+        <coneGeometry args={[1.2, 0.88, 4]} />
+      </mesh>
+      {/* Roof dormer */}
+      <mesh material={materials.plaster} position={[0, 2.02, 0.56]}>
+        <boxGeometry args={[0.48, 0.42, 0.42]} />
+      </mesh>
+      <mesh material={materials.snow} position={[0, 2.3, 0.56]} rotation={[0, Math.PI / 4, 0]}>
+        <coneGeometry args={[0.36, 0.24, 4]} />
+      </mesh>
+      <mesh material={materials.warmWindow} position={[0, 2.02, 0.78]}>
+        <planeGeometry args={[0.26, 0.24]} />
+      </mesh>
+      {/* Tall chimney */}
+      <mesh material={materials.cranberryRoof} position={[-0.56, 2.35, -0.25]}>
+        <boxGeometry args={[0.24, 0.75, 0.24]} />
+      </mesh>
+      {/* Lower & upper windows */}
+      {[-0.48, 0.48].map((wx) => (
+        <group key={wx}>
+          <mesh material={materials.warmWindow} position={[wx, 1.32, 0.74]}>
+            <planeGeometry args={[0.28, 0.34]} />
+          </mesh>
+          <mesh material={materials.warmWindow} position={[wx, 0.58, 0.74]}>
+            <planeGeometry args={[0.28, 0.34]} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** Variant 2: Long timber cabin with deep snow-topped front porch */
+export function LongPorchCabin({
+  position,
+  rotationY = 0,
+  materials,
+}: {
+  position: [number, number, number];
+  rotationY?: number;
+  materials: SharedHouseMaterials;
+}) {
+  return (
+    <group position={position} rotation={[0, rotationY, 0]}>
+      <mesh material={materials.wood} position={[0, 0.52, 0]}>
+        <boxGeometry args={[2.45, 0.96, 1.25]} />
+      </mesh>
+      <mesh
+        material={materials.cranberryRoof}
+        position={[0, 1.28, 0.08]}
+        rotation={[0, Math.PI / 4, 0]}
+        scale={[1.55, 0.72, 1.1]}
+      >
+        <coneGeometry args={[1.3, 0.85, 4]} />
+      </mesh>
+      <mesh
+        material={materials.snow}
+        position={[0, 1.34, 0.08]}
+        rotation={[0, Math.PI / 4, 0]}
+        scale={[1.48, 0.68, 1.05]}
+      >
+        <coneGeometry args={[1.24, 0.8, 4]} />
+      </mesh>
+      {/* Front porch deck and timber posts */}
+      <mesh material={materials.snow} position={[0, 0.06, 0.86]}>
+        <boxGeometry args={[2.3, 0.12, 0.52]} />
+      </mesh>
+      {[-0.95, 0.95].map((px) => (
+        <mesh key={px} material={materials.wood} position={[px, 0.52, 1.05]}>
+          <boxGeometry args={[0.08, 0.84, 0.08]} />
+        </mesh>
+      ))}
+      <mesh material={materials.wood} position={[0, 0.44, 0.64]}>
+        <boxGeometry args={[0.38, 0.72, 0.05]} />
+      </mesh>
+      {[-0.72, 0.72].map((wx) => (
+        <mesh key={wx} material={materials.warmWindow} position={[wx, 0.56, 0.64]}>
+          <planeGeometry args={[0.36, 0.32]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** Variant 3: Small winter chapel with steep sanctuary roof and bell spire */
+export function VillageChapel({
+  position,
+  rotationY = 0,
+  materials,
+}: {
+  position: [number, number, number];
+  rotationY?: number;
+  materials: SharedHouseMaterials;
+}) {
+  return (
+    <group position={position} rotation={[0, rotationY, 0]}>
+      <mesh material={materials.plaster} position={[0, 0.72, 0]}>
+        <boxGeometry args={[1.45, 1.44, 1.9]} />
+      </mesh>
+      <mesh
+        material={materials.forestRoof}
+        position={[0, 1.88, 0]}
+        rotation={[0, Math.PI / 4, 0]}
+        scale={[0.92, 1.15, 1.25]}
+      >
+        <coneGeometry args={[1.25, 0.95, 4]} />
+      </mesh>
+      <mesh
+        material={materials.snow}
+        position={[0, 1.94, 0]}
+        rotation={[0, Math.PI / 4, 0]}
+        scale={[0.88, 1.1, 1.2]}
+      >
+        <coneGeometry args={[1.18, 0.9, 4]} />
+      </mesh>
+      {/* Bell tower */}
+      <mesh material={materials.plaster} position={[0, 2.25, 0.56]}>
+        <boxGeometry args={[0.52, 0.95, 0.52]} />
+      </mesh>
+      <mesh
+        material={materials.cranberryRoof}
+        position={[0, 3.05, 0.56]}
+        rotation={[0, Math.PI / 4, 0]}
+      >
+        <coneGeometry args={[0.42, 0.75, 4]} />
+      </mesh>
+      <mesh material={materials.gold} position={[0, 2.38, 0.56]}>
+        <cylinderGeometry args={[0.08, 0.12, 0.16, 10]} />
+      </mesh>
+      {/* Double door and stained-glass lancet windows */}
+      <mesh material={materials.wood} position={[0, 0.45, 0.96]}>
+        <boxGeometry args={[0.42, 0.82, 0.05]} />
+      </mesh>
+      {[-0.45, 0.45].map((wx) => (
+        <mesh key={wx} material={materials.warmWindow} position={[wx, 0.92, 0.96]}>
+          <planeGeometry args={[0.2, 0.56]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** Variant 4: Steep A-frame chalet tucked among the pines */
+export function AFrameChalet({
+  position,
+  rotationY = 0,
+  materials,
+}: {
+  position: [number, number, number];
+  rotationY?: number;
+  materials: SharedHouseMaterials;
+}) {
+  return (
+    <group position={position} rotation={[0, rotationY, 0]}>
+      <mesh material={materials.stone} position={[0, 0.08, 0]}>
+        <boxGeometry args={[1.7, 0.16, 1.75]} />
+      </mesh>
+      <mesh
+        material={materials.cranberryRoof}
+        position={[0, 1.05, 0]}
+        rotation={[0, Math.PI / 4, 0]}
+        scale={[1.05, 1.4, 1.1]}
+      >
+        <coneGeometry args={[1.3, 1.4, 4]} />
+      </mesh>
+      <mesh
+        material={materials.snow}
+        position={[0, 1.12, 0]}
+        rotation={[0, Math.PI / 4, 0]}
+        scale={[0.98, 1.35, 1.05]}
+      >
+        <coneGeometry args={[1.24, 1.34, 4]} />
+      </mesh>
+      {/* Gable timber face and triangular loft + lower windows */}
+      <mesh material={materials.wood} position={[0, 0.65, 0.72]}>
+        <boxGeometry args={[0.98, 1.02, 0.18]} />
+      </mesh>
+      <mesh material={materials.warmWindow} position={[0, 0.92, 0.83]}>
+        <planeGeometry args={[0.44, 0.34]} />
+      </mesh>
+      <mesh material={materials.warmWindow} position={[-0.24, 0.42, 0.83]}>
+        <planeGeometry args={[0.24, 0.32]} />
+      </mesh>
+      <mesh material={materials.warmWindow} position={[0.24, 0.42, 0.83]}>
+        <planeGeometry args={[0.24, 0.32]} />
+      </mesh>
+    </group>
+  );
+}
+
+export function VillageClockTower({
+  position,
+  materials,
+}: {
+  position: [number, number, number];
+  materials: SharedHouseMaterials;
+}) {
+  return (
+    <group position={position}>
+      <mesh material={materials.forestWall} position={[0, 1.25, 0]}>
+        <boxGeometry args={[0.95, 2.5, 0.95]} />
+      </mesh>
+      <mesh
+        material={materials.cranberryRoof}
+        position={[0, 2.95, 0]}
+        rotation={[0, Math.PI / 4, 0]}
+      >
+        <coneGeometry args={[0.8, 1.05, 4]} />
+      </mesh>
+      <mesh material={materials.warmWindow} position={[0, 1.85, 0.49]}>
+        <circleGeometry args={[0.28, 20]} />
+      </mesh>
+    </group>
+  );
+}

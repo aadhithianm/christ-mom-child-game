@@ -150,7 +150,7 @@ export function SnowSystem({
         />
       </mesh>
 
-      {/* Rolling distant forest snowbanks */}
+      {/* Multi-depth rolling winter hills separated naturally by atmospheric fog */}
       <mesh position={[-7.6, -0.5, -11.5]} scale={[2.2, 0.85, 1.3]}>
         <sphereGeometry args={[3.4, 16, 12]} />
         <meshStandardMaterial color={palette.forestHex} roughness={0.95} />
@@ -162,6 +162,14 @@ export function SnowSystem({
       <mesh position={[0, -1.0, -14.5]} scale={[3.6, 0.72, 1.4]}>
         <sphereGeometry args={[3.2, 16, 12]} />
         <meshStandardMaterial color={palette.forestRoofHex} roughness={0.96} />
+      </mesh>
+      <mesh position={[-11.5, -1.2, -19.5]} scale={[3.8, 1.15, 1.6]}>
+        <sphereGeometry args={[3.6, 14, 10]} />
+        <meshStandardMaterial color={palette.deepForestHex} roughness={0.97} />
+      </mesh>
+      <mesh position={[12.0, -1.1, -20.0]} scale={[4.0, 1.1, 1.6]}>
+        <sphereGeometry args={[3.5, 14, 10]} />
+        <meshStandardMaterial color={palette.forestHex} roughness={0.97} />
       </mesh>
 
       {/* Cobble path leading to hero cottage doorstep */}

@@ -7,6 +7,7 @@ import {
   computeSleighProgressU,
   computeWindowWarmth,
 } from './scrollTimeline';
+import { VILLAGE_BARE_TREE_PLACEMENTS, VILLAGE_EVERGREEN_PLACEMENTS } from './villageLayout';
 
 function mockMatchMedia(reducedMotion: boolean) {
   Object.defineProperty(window, 'matchMedia', {
@@ -169,5 +170,16 @@ describe('scrollTimeline pure story evaluators', () => {
     expect(computeWindowWarmth(0.66)).toBe(0);
     expect(computeWindowWarmth(0.74)).toBeGreaterThan(0.4);
     expect(computeWindowWarmth(0.8)).toBe(1);
+  });
+
+  it('keeps multi-size instanced evergreens and bare winter trees clear of the hero doorstep lane', () => {
+    const classes = new Set(VILLAGE_EVERGREEN_PLACEMENTS.map((tree) => tree.sizeClass));
+    expect(classes).toEqual(new Set(['tall_spruce', 'medium_fir', 'sapling']));
+    expect(VILLAGE_BARE_TREE_PLACEMENTS.length).toBeGreaterThanOrEqual(4);
+
+    for (const tree of [...VILLAGE_EVERGREEN_PLACEMENTS, ...VILLAGE_BARE_TREE_PLACEMENTS]) {
+      const blocksHeroLane = Math.abs(tree.x) < 2.5 && tree.z > -3.4;
+      expect(blocksHeroLane).toBe(false);
+    }
   });
 });
