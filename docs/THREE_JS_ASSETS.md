@@ -25,7 +25,8 @@ All five `.glb` files in `public/model/` are original procedural geometry export
 | Asset ID | Component | Source & Licence | Notes |
 | --- | --- | --- | --- |
 | `starter-glb-pack` | `public/model/*.glb` | Original procedural geometry (repository-owned, `ASSET_MANIFEST.json`) | Lazy-loaded at `${BASE_URL}model/<file>.glb`; procedural fallbacks render while streaming or on failure. |
-| `village-terrain` | `src/components/world/SnowSystem.tsx` | Original procedural Three.js geometry (repository-owned) | Snowy ground plane, stone path, multi-depth distant rolling winter hills |
+| `procedural-textures` | `src/components/world/proceduralTextures.ts` | Repository-generated canvas maps (zero external files) | Tileable wood grain bump, roof shingle roughness, and cottage plaster bump |
+| `village-terrain` | `src/components/world/SnowSystem.tsx` | Original procedural Three.js geometry (repository-owned) | Snowy ground plane, stone path, snow ground glints, multi-depth snow, distant hills |
 | `village-houses` | `src/components/world/VillageHouses.tsx` | Procedural geometry + `christmas_cottage.glb` (repository-owned) | Hero house with animatable windows/doorstep; two-storey dormer house, long porch cabin, bell chapel, A-frame chalet, and GLB cottage arc using shared palette materials |
 | `village-pine-trees` | `src/components/world/VillageTrees.tsx` | Procedural `InstancedMesh` + `snow_covered_pine.glb` | Instanced multi-tier spruce/fir/sapling conifers (with per-instance tint jitter & separate snow mantles), instanced bare winter trees, and normalized GLB pines |
 | `village-lanterns` | `src/components/world/VillageEnvironment.tsx` | Original procedural Three.js geometry (repository-owned) | Pathway lanterns (`west`, `east`) with toggleable emissive warmth. |

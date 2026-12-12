@@ -19,24 +19,34 @@ export function HeroDeliveryHouse({
   materials,
   scrollRef,
   lanternWarmthCount,
+  reducedMotion = false,
+  effectsEnabled = true,
+  isPaused = false,
 }: {
   mode: WorldSceneMode;
   palette: ScenePalette;
   materials: SharedHouseMaterials;
   scrollRef?: RefObject<ScrollChoreographyState>;
   lanternWarmthCount: number;
+  reducedMotion?: boolean;
+  effectsEnabled?: boolean;
+  isPaused?: boolean;
 }) {
   const leftWindowMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const rightWindowMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const transomMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const doorstepGlowRef = useRef<THREE.SpriteMaterial>(null);
+  const leftSpillMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const rightSpillMatRef = useRef<THREE.MeshBasicMaterial>(null);
+  const smoke1Ref = useRef<THREE.Sprite>(null);
+  const smoke2Ref = useRef<THREE.Sprite>(null);
 
   const offColor = useMemo(() => new THREE.Color(palette.windowOffHex), [palette.windowOffHex]);
   const onColor = useMemo(() => new THREE.Color(palette.windowOnHex), [palette.windowOnHex]);
   const workingColor = useMemo(() => new THREE.Color(), []);
   const glowMap = useMemo(() => getRadialGlowTexture(), []);
 
-  useFrame(() => {
+  useFrame((state) => {
     const baseWarmth =
       mode === 'waiting'
         ? 0.8
@@ -62,19 +72,43 @@ export function HeroDeliveryHouse({
     if (doorstepGlowRef.current) {
       doorstepGlowRef.current.opacity = totalWarmth * 0.45;
     }
+
+    const spillAlpha = Math.min(0.32, totalWarmth * 0.28);
+    if (leftSpillMatRef.current) {
+      leftSpillMatRef.current.opacity = spillAlpha;
+    }
+    if (rightSpillMatRef.current) {
+      rightSpillMatRef.current.opacity = spillAlpha;
+    }
+
+    // Gentle rising chimney smoke wisps when effects active
+    const smokeActive = !reducedMotion && effectsEnabled && !isPaused;
+    const elapsed = state.clock.elapsedTime;
+    [smoke1Ref.current, smoke2Ref.current].forEach((puff, idx) => {
+      if (!puff) return;
+      puff.visible = smokeActive;
+      if (smokeActive) {
+        const phase = (elapsed * 0.28 + idx * 0.5) % 1;
+        puff.position.set(0.68 + Math.sin(elapsed * 0.9 + idx) * 0.08, 2.55 + phase * 1.1, -0.22);
+        const puffScale = 0.28 + phase * 0.48;
+        puff.scale.set(puffScale, puffScale, 1);
+        puff.material.opacity = (1 - phase) * 0.32;
+      }
+    });
   });
 
   return (
     <group position={[0, 0, 0]}>
-      <mesh material={materials.forestWall} position={[0, 0.1, 0]}>
+      <mesh castShadow material={materials.forestWall} position={[0, 0.1, 0]} receiveShadow>
         <boxGeometry args={[2.55, 0.2, 1.95]} />
       </mesh>
-      <mesh material={materials.plaster} position={[0, 0.86, 0]}>
+      <mesh castShadow material={materials.plaster} position={[0, 0.86, 0]} receiveShadow>
         <boxGeometry args={[2.35, 1.32, 1.78]} />
       </mesh>
 
       {/* Pitched cranberry roof + snow cap */}
       <mesh
+        castShadow
         material={materials.cranberryRoof}
         position={[0, 1.95, 0]}
         rotation={[0, Math.PI / 4, 0]}
@@ -83,6 +117,7 @@ export function HeroDeliveryHouse({
         <coneGeometry args={[1.5, 1.0, 4]} />
       </mesh>
       <mesh
+        castShadow
         material={materials.snow}
         position={[0, 2.02, 0]}
         rotation={[0, Math.PI / 4, 0]}
@@ -90,6 +125,18 @@ export function HeroDeliveryHouse({
       >
         <coneGeometry args={[1.42, 0.92, 4]} />
       </mesh>
+
+      {/* Subtle frosted roof-eave icicles along front overhang */}
+      {[-0.95, -0.45, 0.15, 0.72].map((ix) => (
+        <mesh
+          key={ix}
+          material={materials.snow}
+          position={[ix, 1.46, 0.96]}
+          rotation={[Math.PI, 0, 0]}
+        >
+          <coneGeometry args={[0.032, 0.14, 5]} />
+        </mesh>
+      ))}
 
       {/* Brick chimney + snow cap */}
       <mesh material={materials.cranberryRoof} position={[0.68, 2.02, -0.22]}>
@@ -100,12 +147,32 @@ export function HeroDeliveryHouse({
       </mesh>
 
       {/* Snow-trimmed doorstep landing pad + stone step */}
-      <mesh material={materials.snow} position={[0, 0.06, 1.34]}>
+      <mesh material={materials.snow} position={[0, 0.06, 1.34]} receiveShadow>
         <boxGeometry args={[1.08, 0.12, 0.68]} />
       </mesh>
-      <mesh material={materials.stone} position={[0, 0.03, 1.72]}>
+      <mesh material={materials.stone} position={[0, 0.03, 1.72]} receiveShadow>
         <boxGeometry args={[0.88, 0.06, 0.24]} />
       </mesh>
+
+      {/* Rising chimney smoke wisps */}
+      <sprite position={[0.68, 2.65, -0.22]} ref={smoke1Ref} scale={[0.35, 0.35, 1]}>
+        <spriteMaterial
+          color={palette.ivoryHex}
+          depthWrite={false}
+          map={glowMap}
+          opacity={0.22}
+          transparent
+        />
+      </sprite>
+      <sprite position={[0.68, 3.1, -0.22]} ref={smoke2Ref} scale={[0.45, 0.45, 1]}>
+        <spriteMaterial
+          color={palette.ivoryHex}
+          depthWrite={false}
+          map={glowMap}
+          opacity={0.14}
+          transparent
+        />
+      </sprite>
 
       {/* Front wood door, festive wreath, and transom light */}
       <mesh material={materials.wood} position={[0, 0.56, 0.9]}>
@@ -142,6 +209,26 @@ export function HeroDeliveryHouse({
             <boxGeometry args={[0.42, 0.03, 0.02]} />
           </mesh>
         </group>
+      ))}
+
+      {/* Warm golden snow-spill shafts from left & right cottage windows */}
+      {[-0.68, 0.68].map((wx, idx) => (
+        <mesh
+          key={`spill-${String(wx)}`}
+          position={[wx, 0.025, 1.52]}
+          rotation={[-Math.PI / 2, 0, 0]}
+        >
+          <planeGeometry args={[1.15, 1.35]} />
+          <meshBasicMaterial
+            blending={THREE.AdditiveBlending}
+            color={palette.warmGlowHex}
+            depthWrite={false}
+            map={glowMap}
+            opacity={0}
+            ref={idx === 0 ? leftSpillMatRef : rightSpillMatRef}
+            transparent
+          />
+        </mesh>
       ))}
 
       {/* Soft radial additive window-spill halo */}

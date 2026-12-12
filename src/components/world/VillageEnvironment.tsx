@@ -1,6 +1,7 @@
 import { type RefObject, useEffect, useMemo, useState } from 'react';
 import type { ScrollChoreographyState } from '../interactions';
 import { useOptionalGlbScene } from './glbAssets';
+import { createProceduralWorldTextures } from './proceduralTextures';
 import { getScenePalette, type ScenePalette } from './scenePalette';
 import { SnowSystem } from './SnowSystem';
 import {
@@ -108,7 +109,11 @@ export function VillageEnvironment({
   onTreeChime,
 }: VillageEnvironmentProps) {
   const palette = useMemo(() => getScenePalette(), []);
-  const houseMaterials = useMemo(() => createSharedHouseMaterials(palette), [palette]);
+  const proceduralTextures = useMemo(() => createProceduralWorldTextures(), []);
+  const houseMaterials = useMemo(
+    () => createSharedHouseMaterials(palette, proceduralTextures),
+    [palette, proceduralTextures],
+  );
 
   useEffect(() => {
     const mats = [
@@ -122,12 +127,20 @@ export function VillageEnvironment({
       houseMaterials.stone,
       houseMaterials.gold,
     ];
+    const texList = [
+      proceduralTextures.woodBump,
+      proceduralTextures.roofRoughness,
+      proceduralTextures.plasterBump,
+    ];
     return () => {
       for (const material of mats) {
         material.dispose();
       }
+      for (const tex of texList) {
+        tex?.dispose();
+      }
     };
-  }, [houseMaterials]);
+  }, [houseMaterials, proceduralTextures]);
   const cottageTemplate = useOptionalGlbScene('christmas_cottage.glb');
   const pineTemplate = useOptionalGlbScene('snow_covered_pine.glb');
 
@@ -142,10 +155,13 @@ export function VillageEnvironment({
 
       {/* Foreground Hero Delivery House */}
       <HeroDeliveryHouse
+        effectsEnabled={effectsEnabled}
+        isPaused={isPaused}
         lanternWarmthCount={warmedLanterns.length}
         materials={houseMaterials}
         mode={mode}
         palette={palette}
+        reducedMotion={reducedMotion}
         scrollRef={scrollRef}
       />
 

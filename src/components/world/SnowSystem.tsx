@@ -19,6 +19,13 @@ interface SnowParticle {
   scale: number;
 }
 
+interface GroundGlint {
+  x: number;
+  z: number;
+  phase: number;
+  baseScale: number;
+}
+
 function createSnowParticles(count: number): SnowParticle[] {
   const particles: SnowParticle[] = [];
   for (let index = 0; index < count; index += 1) {
@@ -29,16 +36,38 @@ function createSnowParticles(count: number): SnowParticle[] {
     const fracB = seedB - Math.floor(seedB);
     const fracC = seedC - Math.floor(seedC);
 
+    // Banded depth tiers (near / mid / far) for natural winter parallax depth
+    const tier = index % 3;
+    const scale = tier === 0 ? 0.052 + fracC * 0.018 : tier === 1 ? 0.032 + fracC * 0.012 : 0.019;
+    const speed = tier === 0 ? 0.48 + fracA * 0.25 : tier === 1 ? 0.65 + fracA * 0.35 : 0.85;
+
     particles.push({
       x: (fracA - 0.5) * 22,
       y: fracB * 9.5 + 0.4,
-      z: (fracC - 0.5) * 18 - 1.5,
-      speed: 0.55 + fracA * 0.55,
+      z: tier === 0 ? 2.5 + fracC * 4.5 : (fracC - 0.5) * 18 - 2.0,
+      speed,
       driftPhase: fracB * Math.PI * 2,
-      scale: 0.03 + fracC * 0.022,
+      scale,
     });
   }
   return particles;
+}
+
+function createGroundGlints(count: number): GroundGlint[] {
+  const glints: GroundGlint[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const a = Math.sin((i + 3) * 31.7) * 18231.1;
+    const b = Math.cos((i + 9) * 53.3) * 27183.7;
+    const fa = a - Math.floor(a);
+    const fb = b - Math.floor(b);
+    glints.push({
+      x: (fa - 0.5) * 16,
+      z: (fb - 0.4) * 12,
+      phase: fa * Math.PI * 2,
+      baseScale: 0.025 + fb * 0.022,
+    });
+  }
+  return glints;
 }
 
 function NightStarfield({ count, starColor }: { count: number; starColor: string }) {
@@ -71,14 +100,14 @@ function NightStarfield({ count, starColor }: { count: number; starColor: string
 
   return (
     <points geometry={starGeometry}>
-      <pointsMaterial color={starColor} opacity={0.85} size={0.14} sizeAttenuation transparent />
+      <pointsMaterial color={starColor} opacity={0.88} size={0.14} sizeAttenuation transparent />
     </points>
   );
 }
 
 /**
  * Owns the snowy village valley, layered distant forest hills, starfield,
- * and bounded instanced snowfall using shared repository palette colors.
+ * twinkling ground snow glints, and multi-depth instanced snowfall.
  */
 export function SnowSystem({
   isMobile,
@@ -88,59 +117,86 @@ export function SnowSystem({
 }: SnowSystemProps) {
   const palette = useMemo(() => getScenePalette(), []);
   const snowRef = useRef<THREE.InstancedMesh>(null);
-  const snowCount = isMobile ? 36 : 80;
+  const glintRef = useRef<THREE.InstancedMesh>(null);
+  const snowCount = isMobile ? 42 : 96;
+  const glintCount = isMobile ? 20 : 48;
   const snowParticles = useMemo(() => createSnowParticles(snowCount), [snowCount]);
+  const glints = useMemo(() => createGroundGlints(glintCount), [glintCount]);
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
   useEffect(() => {
     const snow = snowRef.current;
-    if (!snow) {
-      return;
+    if (snow) {
+      snowParticles.forEach((flake, idx) => {
+        dummy.position.set(flake.x, flake.y, flake.z);
+        dummy.scale.setScalar(flake.scale);
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        snow.setMatrixAt(idx, dummy.matrix);
+      });
+      snow.instanceMatrix.needsUpdate = true;
     }
 
-    snowParticles.forEach((flake, idx) => {
-      dummy.position.set(flake.x, flake.y, flake.z);
-      dummy.scale.setScalar(flake.scale);
-      dummy.rotation.set(0, 0, 0);
-      dummy.updateMatrix();
-      snow.setMatrixAt(idx, dummy.matrix);
-    });
-
-    snow.instanceMatrix.needsUpdate = true;
-  }, [snowParticles, dummy]);
+    const glint = glintRef.current;
+    if (glint) {
+      glints.forEach((g, idx) => {
+        dummy.position.set(g.x, 0.02, g.z);
+        dummy.scale.setScalar(g.baseScale);
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        glint.setMatrixAt(idx, dummy.matrix);
+      });
+      glint.instanceMatrix.needsUpdate = true;
+    }
+  }, [snowParticles, glints, dummy]);
 
   useFrame((state, delta) => {
-    const snow = snowRef.current;
-    if (!snow || isPaused || !effectsEnabled || reducedMotion) {
+    if (isPaused || !effectsEnabled || reducedMotion) {
       return;
     }
 
     const clampedDelta = Math.min(delta, 0.05);
     const elapsed = state.clock.elapsedTime;
 
-    for (let idx = 0; idx < snowParticles.length; idx += 1) {
-      const flake = snowParticles[idx];
-      flake.y -= flake.speed * clampedDelta;
-      if (flake.y < 0.05) {
-        flake.y = 9.6;
-      }
+    const snow = snowRef.current;
+    if (snow) {
+      for (let idx = 0; idx < snowParticles.length; idx += 1) {
+        const flake = snowParticles[idx];
+        flake.y -= flake.speed * clampedDelta;
+        if (flake.y < 0.05) {
+          flake.y = 9.6;
+        }
 
-      const driftX = Math.sin(elapsed * 0.65 + flake.driftPhase) * 0.22;
-      dummy.position.set(flake.x + driftX, flake.y, flake.z);
-      dummy.scale.setScalar(flake.scale);
-      dummy.updateMatrix();
-      snow.setMatrixAt(idx, dummy.matrix);
+        const driftX = Math.sin(elapsed * 0.65 + flake.driftPhase) * 0.24;
+        dummy.position.set(flake.x + driftX, flake.y, flake.z);
+        dummy.scale.setScalar(flake.scale);
+        dummy.updateMatrix();
+        snow.setMatrixAt(idx, dummy.matrix);
+      }
+      snow.instanceMatrix.needsUpdate = true;
     }
 
-    snow.instanceMatrix.needsUpdate = true;
+    const glint = glintRef.current;
+    if (glint) {
+      for (let idx = 0; idx < glints.length; idx += 1) {
+        const g = glints[idx];
+        const pulse = Math.max(0, Math.sin(elapsed * 1.9 + g.phase));
+        const s = g.baseScale * (pulse * pulse);
+        dummy.position.set(g.x, 0.02, g.z);
+        dummy.scale.setScalar(s);
+        dummy.updateMatrix();
+        glint.setMatrixAt(idx, dummy.matrix);
+      }
+      glint.instanceMatrix.needsUpdate = true;
+    }
   });
 
   return (
     <group>
       <NightStarfield count={isMobile ? 90 : 180} starColor={palette.ivoryHex} />
 
-      {/* Snowy village valley plane */}
-      <mesh position={[0, 0, -1]} rotation={[-Math.PI / 2, 0, 0]}>
+      {/* Snowy village valley plane receiving subtle moonlit hero shadows on desktop */}
+      <mesh position={[0, 0, -1]} receiveShadow rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[42, 36]} />
         <meshStandardMaterial
           color={palette.snowHex}
@@ -173,17 +229,23 @@ export function SnowSystem({
       </mesh>
 
       {/* Cobble path leading to hero cottage doorstep */}
-      <mesh position={[0, 0.015, 2.3]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0, 0.015, 2.3]} receiveShadow rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[1.15, 2.4]} />
         <meshStandardMaterial color={palette.mutedSageHex} roughness={0.95} />
       </mesh>
 
-      {/* Bounded instanced snowfall (hidden cleanly when reducedMotion disables ambient motion) */}
+      {/* Pooled crystalline snow-ground glints & multi-depth snowfall */}
       {!reducedMotion ? (
-        <instancedMesh args={[undefined, undefined, snowCount]} ref={snowRef}>
-          <sphereGeometry args={[1, 6, 6]} />
-          <meshBasicMaterial color={palette.ivoryHex} opacity={0.78} transparent />
-        </instancedMesh>
+        <>
+          <instancedMesh args={[undefined, undefined, glintCount]} ref={glintRef}>
+            <octahedronGeometry args={[1, 0]} />
+            <meshBasicMaterial color={palette.ivoryHex} opacity={0.75} transparent />
+          </instancedMesh>
+          <instancedMesh args={[undefined, undefined, snowCount]} ref={snowRef}>
+            <sphereGeometry args={[1, 5, 5]} />
+            <meshBasicMaterial color={palette.ivoryHex} opacity={0.78} transparent />
+          </instancedMesh>
+        </>
       ) : null}
     </group>
   );

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { ProceduralWorldTextures } from './proceduralTextures';
 import type { ScenePalette } from './scenePalette';
 
 export type EvergreenSizeClass = 'tall_spruce' | 'medium_fir' | 'sapling';
@@ -31,11 +32,16 @@ export interface SharedHouseMaterials {
   gold: THREE.MeshStandardMaterial;
 }
 
-export function createSharedHouseMaterials(palette: ScenePalette): SharedHouseMaterials {
+export function createSharedHouseMaterials(
+  palette: ScenePalette,
+  textures?: ProceduralWorldTextures,
+): SharedHouseMaterials {
   return {
     plaster: new THREE.MeshStandardMaterial({
       color: palette.plasterHex,
-      roughness: 0.86,
+      bumpMap: textures?.plasterBump ?? null,
+      bumpScale: 0.015,
+      roughness: 0.88,
     }),
     forestWall: new THREE.MeshStandardMaterial({
       color: palette.forestHex,
@@ -43,14 +49,18 @@ export function createSharedHouseMaterials(palette: ScenePalette): SharedHouseMa
     }),
     wood: new THREE.MeshStandardMaterial({
       color: palette.woodHex,
+      bumpMap: textures?.woodBump ?? null,
+      bumpScale: 0.025,
       roughness: 0.82,
     }),
     cranberryRoof: new THREE.MeshStandardMaterial({
       color: palette.cranberryHex,
+      roughnessMap: textures?.roofRoughness ?? null,
       roughness: 0.78,
     }),
     forestRoof: new THREE.MeshStandardMaterial({
       color: palette.forestRoofHex,
+      roughnessMap: textures?.roofRoughness ?? null,
       roughness: 0.8,
     }),
     snow: new THREE.MeshStandardMaterial({

@@ -150,13 +150,17 @@ export default function VillageCanvas({
           onCreated={() => {
             onCanvasReady?.();
           }}
-          shadows={false}
+          shadows={!isMobile && variant === 'immersive' ? 'soft' : false}
         >
           <color args={[palette.deepForestHex]} attach="background" />
           <fog args={[palette.deepForestHex, 15, 38]} attach="fog" />
 
           <ScrollSceneCoordinator reducedMotion={reducedMotion} scrollRef={scrollRef} />
-          <LightingRig lanternWarmthCount={warmedLanterns.length} scrollRef={scrollRef} />
+          <LightingRig
+            enableHeroShadow={!isMobile && variant === 'immersive'}
+            lanternWarmthCount={warmedLanterns.length}
+            scrollRef={scrollRef}
+          />
 
           <CameraRig
             isMobile={isMobile}
