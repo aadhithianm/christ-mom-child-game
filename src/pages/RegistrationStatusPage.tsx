@@ -1,21 +1,90 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState, type SyntheticEvent } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { PageContainer, StudentShell } from '../components/layout';
-import { Alert, Button, Card, StatusBadge, buttonClassName } from '../components/ui';
-import { NON_PRODUCTION_FIXTURE_NOTICE, STUDENT_SESSION_FIXTURE } from '../fixtures/eventFixtures';
+import { Alert, Button, Card, Input, StatusBadge, buttonClassName } from '../components/ui';
+import {
+  loadRegistrationConfirmation,
+  maskEmail,
+  normalizeEmail,
+  requestMagicLinkResend,
+  type RegistrationConfirmationSession,
+} from '../lib/registrationApi';
 import './pages.css';
 
-export function RegistrationStatusPage() {
-  const [cooldownSeconds, setCooldownSeconds] = useState<number>(
-    STUDENT_SESSION_FIXTURE.resendCooldownSeconds,
-  );
-  const [resendMessage, setResendMessage] = useState<string | null>(null);
+interface LocationState {
+  confirmation?: RegistrationConfirmationSession;
+}
 
-  function handleResend() {
-    setCooldownSeconds(60);
-    setResendMessage(
-      `If an eligible registration matches ${STUDENT_SESSION_FIXTURE.maskedEmail}, a fresh verification link is on its way.`,
-    );
+export function RegistrationStatusPage() {
+  const location = useLocation();
+  const routeConfirmation = (location.state as LocationState | null)?.confirmation;
+  const [sessionConfirmation] = useState<RegistrationConfirmationSession | null>(
+    () => routeConfirmation ?? loadRegistrationConfirmation(),
+  );
+
+  const [fallbackEmail, setFallbackEmail] = useState('');
+  const [fallbackEmailError, setFallbackEmailError] = useState<string | undefined>(undefined);
+  const [cooldownSeconds, setCooldownSeconds] = useState<number>(
+    () => sessionConfirmation?.resendCooldownSeconds ?? 0,
+  );
+  const [submittingResend, setSubmittingResend] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    tone: 'success' | 'warning' | 'error';
+    title: string;
+    message: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      setCooldownSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [cooldownSeconds]);
+
+  async function triggerResend(targetEmail: string) {
+    setSubmittingResend(true);
+    setFeedback(null);
+
+    const result = await requestMagicLinkResend(targetEmail);
+    setSubmittingResend(false);
+
+    if (!result.ok) {
+      if (result.kind === 'rate_limited' && result.retryAfterSeconds) {
+        setCooldownSeconds(result.retryAfterSeconds);
+      }
+      setFeedback({
+        tone: result.kind === 'rate_limited' ? 'warning' : 'error',
+        title:
+          result.kind === 'rate_limited' ? 'Please wait before resending' : 'Unable to send link',
+        message: result.message,
+      });
+      return;
+    }
+
+    setCooldownSeconds(result.resendCooldownSeconds);
+    setFeedback({
+      tone: 'success',
+      title: 'Verification link requested',
+      message: `${result.message} Destination: ${maskEmail(targetEmail)}.`,
+    });
+  }
+
+  function handleFallbackSubmit(event: SyntheticEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const cleaned = normalizeEmail(fallbackEmail);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
+      setFallbackEmailError('Enter a valid email address.');
+      return;
+    }
+    setFallbackEmailError(undefined);
+    void triggerResend(cleaned);
   }
 
   return (
@@ -26,91 +95,123 @@ export function RegistrationStatusPage() {
             <p className="page-eyebrow">Registration &amp; Verification</p>
             <h1 className="page-heading">Check Your Email</h1>
             <p className="page-lead">
-              Your registration is recorded and locked. Open the verification link in your inbox to
-              activate your private dashboard before the draw.
+              Your verification email contains a single-use magic link to sign in. Your Christmas
+              Child remains hidden until the official reveal activates.
             </p>
           </header>
 
-          {resendMessage && (
+          {feedback && (
             <Alert
               onDismiss={() => {
-                setResendMessage(null);
+                setFeedback(null);
               }}
-              title="Verification link requested"
-              tone="success"
+              title={feedback.title}
+              tone={feedback.tone}
             >
-              {resendMessage}
+              {feedback.message}
             </Alert>
           )}
 
-          <Card
-            eyebrow="Confirmation Summary"
-            padding="lg"
-            title={STUDENT_SESSION_FIXTURE.fullName}
-            tone="forest"
-          >
-            <div className="page-stack">
-              <div>
-                <StatusBadge label="Registration locked" tone="accent" />
-              </div>
-
-              <dl className="detail-list">
-                <div className="detail-item">
-                  <dt className="detail-label">Registration Number</dt>
-                  <dd className="detail-value detail-value-mono">
-                    {STUDENT_SESSION_FIXTURE.regNo}
-                  </dd>
+          {sessionConfirmation ? (
+            <Card
+              eyebrow="Confirmation Summary"
+              padding="lg"
+              title={sessionConfirmation.studentName}
+              tone="forest"
+            >
+              <div className="page-stack">
+                <div>
+                  <StatusBadge label="Registration locked" tone="accent" />
                 </div>
-                <div className="detail-item">
-                  <dt className="detail-label">Destination Email</dt>
-                  <dd className="detail-value">{STUDENT_SESSION_FIXTURE.maskedEmail}</dd>
-                </div>
-                <div className="detail-item">
-                  <dt className="detail-label">Link Expiry</dt>
-                  <dd className="detail-value">
-                    Expires in {STUDENT_SESSION_FIXTURE.verificationExpiresIn} (single use)
-                  </dd>
-                </div>
-                <div className="detail-item">
-                  <dt className="detail-label">Child Assignment</dt>
-                  <dd className="detail-value">Hidden until official reveal</dd>
-                </div>
-              </dl>
 
-              <p className="muted-note">
-                Registration details cannot be edited by students after confirmation. Need a
-                correction? Ask an event administrator to initiate verified email correction.
-              </p>
+                <dl className="detail-list">
+                  <div className="detail-item">
+                    <dt className="detail-label">Registration Number</dt>
+                    <dd className="detail-value detail-value-mono">{sessionConfirmation.regNo}</dd>
+                  </div>
+                  <div className="detail-item">
+                    <dt className="detail-label">Destination Email</dt>
+                    <dd className="detail-value">{sessionConfirmation.maskedEmail}</dd>
+                  </div>
+                  <div className="detail-item">
+                    <dt className="detail-label">Link Expiry</dt>
+                    <dd className="detail-value">Single-use magic link (check spam if delayed)</dd>
+                  </div>
+                  <div className="detail-item">
+                    <dt className="detail-label">Child Assignment</dt>
+                    <dd className="detail-value">Hidden until official reveal</dd>
+                  </div>
+                </dl>
 
-              <div className="form-actions">
-                <Button disabled={cooldownSeconds > 0} onClick={handleResend} variant="primary">
-                  {cooldownSeconds > 0
-                    ? `Resend link in ${String(cooldownSeconds)}s`
-                    : 'Resend verification link'}
-                </Button>
+                <p className="muted-note">
+                  Registration details cannot be edited by students after confirmation. Need a
+                  correction? Ask an event administrator to initiate verified email correction.
+                </p>
 
-                {cooldownSeconds > 0 && (
+                <div className="form-actions">
                   <Button
-                    onClick={() => {
-                      setCooldownSeconds(0);
-                    }}
-                    size="sm"
-                    variant="secondary"
+                    disabled={cooldownSeconds > 0 || submittingResend}
+                    loading={submittingResend}
+                    onClick={() => void triggerResend(sessionConfirmation.email)}
+                    type="button"
+                    variant="primary"
                   >
-                    Simulate cooldown elapsed
+                    {cooldownSeconds > 0
+                      ? `Resend link in ${String(cooldownSeconds)}s`
+                      : 'Resend verification link'}
                   </Button>
-                )}
 
-                <Link className={buttonClassName({ variant: 'ghost' })} to="/dashboard">
-                  Go to dashboard
-                </Link>
+                  <Link className={buttonClassName({ variant: 'ghost' })} to="/dashboard">
+                    Go to dashboard
+                  </Link>
+                </div>
               </div>
-            </div>
-          </Card>
+            </Card>
+          ) : (
+            <Card
+              eyebrow="Resend Sign-In Link"
+              padding="lg"
+              title="Already Registered?"
+              tone="forest"
+            >
+              <form className="form-stack" noValidate onSubmit={handleFallbackSubmit}>
+                <p className="muted-note">
+                  Enter the email address you registered with to request a fresh single-use sign-in
+                  link. For privacy, this form never discloses whether an address is on file.
+                </p>
 
-          <Alert title="Non-production preview" tone="info">
-            {NON_PRODUCTION_FIXTURE_NOTICE}
-          </Alert>
+                <Input
+                  autoComplete="email"
+                  error={fallbackEmailError}
+                  label="Registered email address"
+                  name="email"
+                  onChange={(e) => {
+                    setFallbackEmail(e.target.value);
+                  }}
+                  placeholder="you@campus.edu"
+                  required
+                  type="email"
+                  value={fallbackEmail}
+                />
+
+                <div className="form-actions">
+                  <Button
+                    disabled={cooldownSeconds > 0 || submittingResend}
+                    loading={submittingResend}
+                    type="submit"
+                    variant="primary"
+                  >
+                    {cooldownSeconds > 0
+                      ? `Resend link in ${String(cooldownSeconds)}s`
+                      : 'Send sign-in link'}
+                  </Button>
+                  <Link className={buttonClassName({ variant: 'ghost' })} to="/register">
+                    Back to registration
+                  </Link>
+                </div>
+              </form>
+            </Card>
+          )}
         </div>
       </PageContainer>
     </StudentShell>

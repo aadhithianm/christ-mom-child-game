@@ -71,8 +71,10 @@ describe('Application routes and security invariants', () => {
     const statusRender = renderAtRoute('/register/status');
 
     expect(screen.getByRole('heading', { level: 1, name: 'Check Your Email' })).toBeInTheDocument();
-    expect(screen.getByText('Registration locked')).toBeInTheDocument();
-    expect(screen.getByText('an***@campus.edu')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Already Registered?' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send sign-in link' })).toBeInTheDocument();
     statusRender.unmount();
 
     const callbackRender = renderAtRoute('/auth/callback');
