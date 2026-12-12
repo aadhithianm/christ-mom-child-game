@@ -14,13 +14,15 @@ test-results/
 !.env.example
 
 # Local student seed CSVs (never commit PII)
-/docs.
 docs/*.csv
 supabase/seed/*.csv
 
-# Local student seed CSVs (never commit PII)
-docs/*.csv
-supabase/seed/*.csv
+# Prompt packs and local prompt files
+*prompt*/
+*prompts*/
+*prompt*.md
+docs/prompts/
+public/christmas-child-landing-prompts/
 
 # Logs
 npm-debug.log*
@@ -35,3 +37,5 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
+
+.vite/
