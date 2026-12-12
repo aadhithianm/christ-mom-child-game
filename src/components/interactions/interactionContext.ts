@@ -8,7 +8,10 @@ export interface PointerTarget {
 }
 
 export interface ScrollChoreographyState {
+  /** Raw scroll progress [0..1] written exclusively by ScrollChapterObserver */
   progress: number;
+  /** Frame-damped scroll progress [0..1] updated inside the world frame loop */
+  smoothedProgress: number;
   activeChapter: 0 | 1 | 2 | 3;
   isScrolling: boolean;
   lastScrollMs: number;

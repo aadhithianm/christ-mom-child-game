@@ -1,11 +1,11 @@
-import { Canvas } from '@react-three/fiber';
-import { Component, type RefObject, type ReactNode } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Component, type RefObject, type ReactNode, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { PointerTarget, ScrollChoreographyState } from '../interactions';
 import { CameraRig } from './CameraRig';
-import { EnvelopeScene } from './EnvelopeScene';
 import { LightingRig } from './LightingRig';
 import { SantaSleighRig } from './SantaSleighRig';
+import { getScenePalette } from './scenePalette';
 import { VillageEnvironment } from './VillageEnvironment';
 import type { WorldSceneMode } from './VillageStaticFallback';
 
@@ -33,18 +33,73 @@ class CanvasErrorBoundary extends Component<CanvasErrorBoundaryProps, CanvasErro
   }
 }
 
+interface ScrollSceneCoordinatorProps {
+  scrollRef?: RefObject<ScrollChoreographyState>;
+  reducedMotion: boolean;
+}
+
+/**
+ * Mounted first in Canvas so useFrame damps raw scroll progress (~6/s,
+ * instant under reducedMotion) and updates CSS --p once per frame with zero
+ * React state updates before CameraRig, SantaSleighRig, and VillageEnvironment read it.
+ */
+function ScrollSceneCoordinator({ scrollRef, reducedMotion }: ScrollSceneCoordinatorProps) {
+  const { invalidate } = useThree();
+
+  useEffect(() => {
+    if (!reducedMotion || typeof window === 'undefined') {
+      return;
+    }
+
+    const handleScrollSync = () => {
+      invalidate();
+    };
+    window.addEventListener('cc:scroll-progress', handleScrollSync);
+    return () => {
+      window.removeEventListener('cc:scroll-progress', handleScrollSync);
+    };
+  }, [reducedMotion, invalidate]);
+
+  useFrame((_state, delta) => {
+    if (!scrollRef) {
+      return;
+    }
+
+    const s = scrollRef.current;
+    if (reducedMotion) {
+      s.smoothedProgress = s.progress;
+    } else {
+      const step = 1 - Math.exp(-Math.min(delta, 0.05) * 6);
+      s.smoothedProgress += (s.progress - s.smoothedProgress) * step;
+      if (Math.abs(s.progress - s.smoothedProgress) < 0.0002) {
+        s.smoothedProgress = s.progress;
+      }
+    }
+
+    if (typeof document !== 'undefined') {
+      document.documentElement.style.setProperty('--p', s.smoothedProgress.toFixed(4));
+      document.documentElement.classList.toggle('cc-scroll-started', s.smoothedProgress >= 0.02);
+    }
+  });
+
+  return null;
+}
+
 export interface VillageCanvasProps {
   mode: WorldSceneMode;
   variant?: 'compact' | 'immersive';
   replayKey: number;
   isPaused: boolean;
   isMobile: boolean;
+  reducedMotion?: boolean;
   effectsEnabled?: boolean;
   pointerRef?: RefObject<PointerTarget>;
   scrollRef?: RefObject<ScrollChoreographyState>;
   warmedLanterns?: readonly string[];
   treeChimeCount?: number;
   waveTriggerToken?: number;
+  onCanvasReady?: () => void;
+  onGiftActivate?: () => void;
   onToggleLantern?: (lanternId: string) => void;
   onTreeChime?: () => void;
   onWaveTriggered?: () => void;
@@ -58,18 +113,23 @@ export default function VillageCanvas({
   replayKey,
   isPaused,
   isMobile,
+  reducedMotion = false,
   effectsEnabled = true,
   pointerRef,
   scrollRef,
   warmedLanterns = [],
   treeChimeCount = 0,
   waveTriggerToken = 0,
+  onCanvasReady,
+  onGiftActivate,
   onToggleLantern,
   onTreeChime,
   onWaveTriggered,
   fallback,
   onEnvelopeDelivered,
 }: VillageCanvasProps) {
+  const palette = useMemo(() => getScenePalette(), []);
+
   return (
     <CanvasErrorBoundary fallback={fallback}>
       <div
@@ -78,27 +138,32 @@ export default function VillageCanvas({
       >
         <Canvas
           aria-hidden="true"
-          camera={{ position: [0, 2.85, 10.4], fov: isMobile ? 46 : 40 }}
+          camera={{ position: [1.6, 2.55, 11.4], fov: isMobile ? 42 : 38 }}
           dpr={isMobile ? [1, 1.25] : [1, 1.75]}
-          frameloop={isPaused ? 'demand' : 'always'}
+          frameloop={isPaused || reducedMotion ? 'demand' : 'always'}
           gl={{
             antialias: !isMobile,
             powerPreference: 'high-performance',
             toneMapping: THREE.ACESFilmicToneMapping,
             toneMappingExposure: 1.12,
           }}
+          onCreated={() => {
+            onCanvasReady?.();
+          }}
           shadows={false}
         >
-          <color args={['#09251d']} attach="background" />
-          <fog args={['#09251d', 13, 32]} attach="fog" />
+          <color args={[palette.deepForestHex]} attach="background" />
+          <fog args={[palette.deepForestHex, 15, 38]} attach="fog" />
 
-          <LightingRig lanternWarmthCount={warmedLanterns.length} />
+          <ScrollSceneCoordinator reducedMotion={reducedMotion} scrollRef={scrollRef} />
+          <LightingRig lanternWarmthCount={warmedLanterns.length} scrollRef={scrollRef} />
 
           <CameraRig
             isMobile={isMobile}
             isPaused={isPaused}
             mode={mode}
             pointerRef={pointerRef}
+            reducedMotion={reducedMotion}
             scrollRef={scrollRef}
             variant={variant}
           />
@@ -109,12 +174,10 @@ export default function VillageCanvas({
             mode={mode}
             onToggleLantern={onToggleLantern}
             onTreeChime={onTreeChime}
+            reducedMotion={reducedMotion}
+            scrollRef={scrollRef}
             treeChimeCount={treeChimeCount}
             warmedLanterns={warmedLanterns}
-          />
-          <EnvelopeScene
-            isPaused={isPaused}
-            visible={variant === 'immersive' && mode === 'landing'}
           />
           <SantaSleighRig
             effectsEnabled={effectsEnabled}
@@ -122,8 +185,10 @@ export default function VillageCanvas({
             isPaused={isPaused}
             mode={mode}
             onEnvelopeDelivered={onEnvelopeDelivered}
+            onGiftActivate={onGiftActivate}
             onWaveTriggered={onWaveTriggered}
             pointerRef={pointerRef}
+            reducedMotion={reducedMotion}
             replayKey={replayKey}
             scrollRef={scrollRef}
             waveTriggerToken={waveTriggerToken}

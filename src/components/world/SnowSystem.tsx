@@ -1,11 +1,13 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { getScenePalette } from './scenePalette';
 
 export interface SnowSystemProps {
   isMobile: boolean;
   isPaused: boolean;
   effectsEnabled?: boolean;
+  reducedMotion?: boolean;
 }
 
 interface SnowParticle {
@@ -28,18 +30,18 @@ function createSnowParticles(count: number): SnowParticle[] {
     const fracC = seedC - Math.floor(seedC);
 
     particles.push({
-      x: (fracA - 0.5) * 20,
+      x: (fracA - 0.5) * 22,
       y: fracB * 9.5 + 0.4,
-      z: (fracC - 0.5) * 16 - 1.5,
+      z: (fracC - 0.5) * 18 - 1.5,
       speed: 0.55 + fracA * 0.55,
       driftPhase: fracB * Math.PI * 2,
-      scale: 0.032 + fracC * 0.024,
+      scale: 0.03 + fracC * 0.022,
     });
   }
   return particles;
 }
 
-function NightStarfield({ count }: { count: number }) {
+function NightStarfield({ count, starColor }: { count: number; starColor: string }) {
   const starGeometry = useMemo(() => {
     const geometry = new THREE.BufferGeometry();
     const positions = new Float32Array(count * 3);
@@ -69,16 +71,22 @@ function NightStarfield({ count }: { count: number }) {
 
   return (
     <points geometry={starGeometry}>
-      <pointsMaterial color="#f8f2e7" opacity={0.85} size={0.14} sizeAttenuation transparent />
+      <pointsMaterial color={starColor} opacity={0.85} size={0.14} sizeAttenuation transparent />
     </points>
   );
 }
 
 /**
- * Owns the snowy village ground, distant hills, night starfield,
- * and bounded instanced snowfall.
+ * Owns the snowy village valley, layered distant forest hills, starfield,
+ * and bounded instanced snowfall using shared repository palette colors.
  */
-export function SnowSystem({ isMobile, isPaused, effectsEnabled = true }: SnowSystemProps) {
+export function SnowSystem({
+  isMobile,
+  isPaused,
+  effectsEnabled = true,
+  reducedMotion = false,
+}: SnowSystemProps) {
+  const palette = useMemo(() => getScenePalette(), []);
   const snowRef = useRef<THREE.InstancedMesh>(null);
   const snowCount = isMobile ? 36 : 80;
   const snowParticles = useMemo(() => createSnowParticles(snowCount), [snowCount]);
@@ -103,11 +111,7 @@ export function SnowSystem({ isMobile, isPaused, effectsEnabled = true }: SnowSy
 
   useFrame((state, delta) => {
     const snow = snowRef.current;
-    if (!snow) {
-      return;
-    }
-
-    if (isPaused || !effectsEnabled) {
+    if (!snow || isPaused || !effectsEnabled || reducedMotion) {
       return;
     }
 
@@ -133,39 +137,46 @@ export function SnowSystem({ isMobile, isPaused, effectsEnabled = true }: SnowSy
 
   return (
     <group>
-      <NightStarfield count={isMobile ? 90 : 180} />
+      <NightStarfield count={isMobile ? 90 : 180} starColor={palette.ivoryHex} />
 
       {/* Snowy village valley plane */}
       <mesh position={[0, 0, -1]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[36, 30]} />
-        <meshStandardMaterial color="#e8e2d5" roughness={0.94} />
+        <planeGeometry args={[42, 36]} />
+        <meshStandardMaterial
+          color={palette.snowHex}
+          emissive={palette.snowEmissiveHex}
+          emissiveIntensity={0.28}
+          roughness={0.9}
+        />
       </mesh>
 
-      {/* Rolling snowbanks & distant evergreens */}
-      <mesh position={[-6.8, -0.45, -10.5]} scale={[2.0, 0.85, 1.3]}>
+      {/* Rolling distant forest snowbanks */}
+      <mesh position={[-7.6, -0.5, -11.5]} scale={[2.2, 0.85, 1.3]}>
         <sphereGeometry args={[3.4, 16, 12]} />
-        <meshStandardMaterial color="#12372a" roughness={0.95} />
+        <meshStandardMaterial color={palette.forestHex} roughness={0.95} />
       </mesh>
-      <mesh position={[6.5, -0.55, -11.2]} scale={[2.2, 0.82, 1.3]}>
+      <mesh position={[7.4, -0.6, -12]} scale={[2.3, 0.82, 1.3]}>
         <sphereGeometry args={[3.5, 16, 12]} />
-        <meshStandardMaterial color="#0e2c22" roughness={0.95} />
+        <meshStandardMaterial color={palette.deepForestHex} roughness={0.95} />
       </mesh>
-      <mesh position={[0, -0.95, -13.5]} scale={[3.4, 0.72, 1.4]}>
+      <mesh position={[0, -1.0, -14.5]} scale={[3.6, 0.72, 1.4]}>
         <sphereGeometry args={[3.2, 16, 12]} />
-        <meshStandardMaterial color="#164032" roughness={0.96} />
+        <meshStandardMaterial color={palette.forestRoofHex} roughness={0.96} />
       </mesh>
 
-      {/* Subtle village snow pathway */}
-      <mesh position={[0, 0.015, 0.4]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.9, 1.5, 24]} />
-        <meshStandardMaterial color="#cfc8b9" roughness={0.95} />
+      {/* Cobble path leading to hero cottage doorstep */}
+      <mesh position={[0, 0.015, 2.3]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[1.15, 2.4]} />
+        <meshStandardMaterial color={palette.mutedSageHex} roughness={0.95} />
       </mesh>
 
-      {/* Bounded instanced snowfall */}
-      <instancedMesh args={[undefined, undefined, snowCount]} ref={snowRef}>
-        <sphereGeometry args={[1, 6, 6]} />
-        <meshBasicMaterial color="#f8f2e7" opacity={0.78} transparent />
-      </instancedMesh>
+      {/* Bounded instanced snowfall (hidden cleanly when reducedMotion disables ambient motion) */}
+      {!reducedMotion ? (
+        <instancedMesh args={[undefined, undefined, snowCount]} ref={snowRef}>
+          <sphereGeometry args={[1, 6, 6]} />
+          <meshBasicMaterial color={palette.ivoryHex} opacity={0.78} transparent />
+        </instancedMesh>
+      ) : null}
     </group>
   );
 }

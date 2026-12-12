@@ -154,6 +154,10 @@
 }
 
 @media (max-width: 640px) {
+  .cc-world-dispatch {
+    padding: 0.65rem 0.8rem;
+  }
+
   .cc-world-stage {
     aspect-ratio: 4 / 3;
     min-height: 13rem;
@@ -187,18 +191,53 @@
   height: 100%;
 }
 
+.cc-world-poster-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  transition: opacity 0.45s ease;
+}
+
+.cc-world-poster-layer--hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cc-world-canvas-stage {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+
+.cc-world-canvas-stage--ready {
+  opacity: 1;
+}
+
 .cc-world-scrim {
   position: absolute;
   inset: 0;
+  z-index: 2;
   pointer-events: none;
   background: linear-gradient(
     90deg,
-    rgba(9, 37, 29, 0.78) 0%,
-    rgba(9, 37, 29, 0.42) 48%,
-    rgba(9, 37, 29, 0.22) 100%
+    rgba(9, 37, 29, 0.42) 0%,
+    rgba(9, 37, 29, 0.1) 42%,
+    rgba(9, 37, 29, 0.04) 100%
   );
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .cc-world-poster-layer,
+  .cc-world-canvas-stage {
+    transition: none;
+  }
+}
+
 .cc-world-shell--hud {
+  position: relative;
+  z-index: 3;
   pointer-events: auto;
 }

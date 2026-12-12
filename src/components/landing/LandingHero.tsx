@@ -19,7 +19,7 @@ export function LandingHero({ eventTitle, revealDisplay, current }: LandingHeroP
   return (
     <section
       aria-labelledby="chapter-invitation-heading"
-      className="cc-landing-chapter-band cc-landing-chapter-band--hero"
+      className="cc-landing-chapter-band cc-landing-chapter-band--hero cc-story-section--in"
       data-chapter="0"
     >
       <Card className="cc-landing-interactive-card cc-landing-hero-card" padding="lg" tone="forest">
