@@ -53,7 +53,7 @@ jobs:
 
       - name: Scan built bundle for forbidden server secrets
         run: |
-          if grep -rnE "SERVICE_ROLE|SUPABASE_SERVICE|REVEAL_SCHEDULER_SECRET|EMAIL_SEND_HOOK_URL" dist/assets; then
+          if grep -rnE "SERVICE_ROLE|SUPABASE_SERVICE|REVEAL_SCHEDULER_SECRET|EMAIL_SEND_HOOK_URL|RESEND_API_KEY" dist/assets; then
             echo "ERROR: Forbidden server secret identifier detected in built frontend assets!"
             exit 1
           fi

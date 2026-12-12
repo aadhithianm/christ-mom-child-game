@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { buildCorsHeaders } from '../_shared/cors.ts';
+import { dispatchExternalEmail } from '../_shared/emailTemplates.ts';
 import { processRevealTrigger, type RevealOrchestrationDeps } from '../_shared/revealCore.ts';
 
 Deno.serve(async (req: Request): Promise<Response> => {
@@ -51,6 +52,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const cleanBase = siteUrl.replace(/\/$/, '');
   const callbackUrl = `${cleanBase}/#/auth/callback`;
   const revealUrl = `${cleanBase}/#/reveal`;
+  const emailConfig = {
+    webhookUrl: Deno.env.get('EMAIL_SEND_HOOK_URL'),
+    resendApiKey: Deno.env.get('RESEND_API_KEY'),
+    emailFrom: Deno.env.get('EMAIL_FROM'),
+  };
 
   const deps: RevealOrchestrationDeps = {
     async verifyAdminCaller(authorizationHeader) {
@@ -150,32 +156,24 @@ Deno.serve(async (req: Request): Promise<Response> => {
     },
 
     async buildSecureRevealLink(recipientEmail) {
-      const webhookUrl = Deno.env.get('EMAIL_SEND_HOOK_URL');
-      if (webhookUrl) {
-        const { data } = await adminClient.auth.admin.generateLink({
+      if (emailConfig.webhookUrl?.trim() || emailConfig.resendApiKey?.trim()) {
+        const { data, error } = await adminClient.auth.admin.generateLink({
           type: 'magiclink',
           email: recipientEmail,
           options: { redirectTo: revealUrl },
         });
-        return data.properties?.action_link ?? revealUrl;
+        return !error && data?.properties?.action_link ? data.properties.action_link : revealUrl;
       }
       return revealUrl;
     },
 
     async sendRevealNotificationEmail({ recipientEmail, studentName, payload }) {
-      const webhookUrl = Deno.env.get('EMAIL_SEND_HOOK_URL');
-      if (webhookUrl) {
-        const res = await fetch(webhookUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            to: recipientEmail,
-            subject: payload.subject,
-            text: payload.text,
-            html: payload.html,
-          }),
-        });
-        return { sent: res.ok, errorMessage: res.ok ? undefined : `Hook status ${res.status}` };
+      const externalResult = await dispatchExternalEmail(emailConfig, {
+        to: recipientEmail,
+        payload,
+      });
+      if (externalResult) {
+        return externalResult;
       }
 
       // Built-in / custom SMTP path via Supabase Auth OTP magic link

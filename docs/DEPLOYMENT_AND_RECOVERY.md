@@ -50,7 +50,9 @@ Configure Edge Function secrets (via Supabase Dashboard -> Edge Functions -> Sec
 - `SITE_URL`: `https://aadhithianm.github.io/christ-mom-child-game`
 - `ALLOWED_ORIGINS`: `https://aadhithianm.github.io,http://localhost:5173`
 - `REVEAL_SCHEDULER_SECRET`: high-entropy random string used only by scheduled cron calls (`x-scheduler-secret`)
-- `EMAIL_SEND_HOOK_URL`: HTTPS webhook endpoint for transactional email delivery (required for admin email-change verification links; optional for reveal notifications if using built-in SMTP)
+- `RESEND_API_KEY`: Resend REST API key used by `activate-reveal`, `dispatch-notifications`, and `admin-email-correction` to send branded reveal and replacement-email verification messages
+- `EMAIL_FROM`: Verified Resend sender identity (for example `Christmas Child <no-reply@mail.yourdomain.org>`)
+- `EMAIL_SEND_HOOK_URL` *(optional)*: HTTPS webhook override for transactional email delivery (takes precedence over `RESEND_API_KEY` when set)
 
 ---
 
