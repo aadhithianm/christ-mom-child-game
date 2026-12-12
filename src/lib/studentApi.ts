@@ -130,3 +130,43 @@ export function computeInformationalCountdown(
     targetReached: false,
   };
 }
+
+export interface AssignedChildResult {
+  childName: string;
+  childRegNo: string;
+  revealActivatedAt: string;
+  eventName: string;
+  timezone: string;
+}
+
+export async function fetchMyAssignedChild(): Promise<AssignedChildResult | null> {
+  const client = getSupabaseClient();
+  if (!client) {
+    return null;
+  }
+
+  const rpcResult = (await client.rpc('get_my_child')) as {
+    data: unknown;
+    error: { message: string } | null;
+  };
+
+  if (rpcResult.error || !Array.isArray(rpcResult.data) || rpcResult.data.length === 0) {
+    return null;
+  }
+
+  const row = rpcResult.data[0] as {
+    child_name: string;
+    child_reg_no: string;
+    reveal_activated_at: string;
+    event_name: string;
+    timezone: string;
+  };
+
+  return {
+    childName: row.child_name,
+    childRegNo: row.child_reg_no,
+    revealActivatedAt: row.reveal_activated_at,
+    eventName: row.event_name,
+    timezone: row.timezone,
+  };
+}

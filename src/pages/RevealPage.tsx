@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PageContainer, StudentAuthGuard, StudentShell } from '../components/layout';
 import { Alert, Button, Card, StatePanel, StatusBadge, buttonClassName } from '../components/ui';
+import { GiftRevealScene } from '../components/world';
 import {
   EVENT_CONFIG_FIXTURE,
   NON_PRODUCTION_FIXTURE_NOTICE,
@@ -9,50 +10,10 @@ import {
 } from '../fixtures/eventFixtures';
 import { useAuth } from '../lib/authContext';
 import { formatUtcInEventTimezone } from '../lib/registrationApi';
+import { fetchMyAssignedChild, type AssignedChildResult } from '../lib/studentApi';
 import './pages.css';
 
 type RevealPreviewMode = 'locked' | 'ready';
-
-function GiftBoxEmblem() {
-  return (
-    <svg
-      aria-hidden="true"
-      focusable="false"
-      height="64"
-      viewBox="0 0 64 64"
-      width="64"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <rect
-        fill="#8d2638"
-        height="30"
-        rx="3"
-        stroke="#d6ad60"
-        strokeWidth="1.5"
-        width="40"
-        x="12"
-        y="24"
-      />
-      <rect
-        fill="#12372a"
-        height="10"
-        rx="2"
-        stroke="#d6ad60"
-        strokeWidth="1.5"
-        width="46"
-        x="9"
-        y="16"
-      />
-      <line stroke="#d6ad60" strokeWidth="2.5" x1="32" x2="32" y1="16" y2="54" />
-      <path
-        d="M32 16 C25 7 18 11 22 16 Z M32 16 C39 7 46 11 42 16 Z"
-        fill="none"
-        stroke="#d6ad60"
-        strokeWidth="1.5"
-      />
-    </svg>
-  );
-}
 
 function RevealPreviewContent() {
   const [mode, setMode] = useState<RevealPreviewMode>('ready');
@@ -120,7 +81,6 @@ function RevealPreviewContent() {
           <div className="page-stack">
             {!isUnwrapped ? (
               <div className="reveal-keepsake">
-                <GiftBoxEmblem />
                 <h2 className="reveal-child-name">A Gift Awaits You</h2>
                 <p className="muted-note">Open your gift to view your assigned Christmas Child.</p>
                 <div
@@ -133,17 +93,12 @@ function RevealPreviewContent() {
                 </div>
               </div>
             ) : (
-              <div key={replayNonce} className="reveal-keepsake reveal-stage-animated">
-                <GiftBoxEmblem />
-                <div style={{ marginTop: '0.75rem' }}>
-                  <StatusBadge label="Official Assignment" tone="accent" />
-                </div>
-                <h2 className="reveal-child-name">{STUDENT_ASSIGNED_CHILD_FIXTURE.childName}</h2>
-                <p className="reveal-child-reg">{STUDENT_ASSIGNED_CHILD_FIXTURE.childRegNo}</p>
-                <p className="muted-note" style={{ marginTop: '1rem' }}>
-                  Exchange: {STUDENT_ASSIGNED_CHILD_FIXTURE.exchangeDateDisplay} ·{' '}
-                  {STUDENT_ASSIGNED_CHILD_FIXTURE.exchangeLocation}
-                </p>
+              <div key={replayNonce}>
+                <GiftRevealScene
+                  childName={STUDENT_ASSIGNED_CHILD_FIXTURE.childName}
+                  childRegNo={STUDENT_ASSIGNED_CHILD_FIXTURE.childRegNo}
+                  exchangeNote={`Exchange: ${STUDENT_ASSIGNED_CHILD_FIXTURE.exchangeDateDisplay} · ${STUDENT_ASSIGNED_CHILD_FIXTURE.exchangeLocation}`}
+                />
               </div>
             )}
 
@@ -179,8 +134,33 @@ function RevealPreviewContent() {
   );
 }
 
-function AuthenticatedRevealGateContent() {
+function AuthenticatedRevealContent() {
   const { profile } = useAuth();
+  const [loading, setLoading] = useState(true);
+  const [childResult, setChildResult] = useState<AssignedChildResult | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+
+    void fetchMyAssignedChild()
+      .then((res) => {
+        if (active) {
+          setChildResult(res);
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setChildResult(null);
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [profile?.revealActivatedAt]);
 
   if (!profile) {
     return null;
@@ -193,30 +173,57 @@ function AuthenticatedRevealGateContent() {
       <header className="page-header">
         <p className="page-eyebrow">{profile.eventName}</p>
         <h1 className="page-heading">
-          {profile.revealActivatedAt ? 'Your Christmas Child' : 'Reveal Locked Until Activation'}
+          {childResult ? 'Your Christmas Child' : 'Reveal Locked Until Activation'}
         </h1>
       </header>
 
-      <Card padding="lg" tone="forest">
-        <StatePanel
-          action={
-            <Link className={buttonClassName({ variant: 'secondary' })} to="/dashboard">
-              Back to dashboard
-            </Link>
-          }
-          description={
-            profile.revealActivatedAt
-              ? 'Reveal activation is live. Individual assignment retrieval (`get_my_child`) will be enabled in Phase 08 once assignments are generated and locked.'
-              : `The official reveal is configured for ${revealDisplay}. Your gift remains locked until the backend activates reveal.`
-          }
-          state={profile.revealActivatedAt ? 'success' : 'disabled'}
-          title={
-            profile.revealActivatedAt
-              ? 'Gift reveal endpoint pending Phase 08'
-              : 'Your gift is still wrapped'
-          }
-        />
-      </Card>
+      {loading ? (
+        <Card padding="lg" tone="forest">
+          <StatePanel
+            description="Checking reveal activation and retrieving your private assignment."
+            state="loading"
+            title="Preparing your gift"
+          />
+        </Card>
+      ) : !childResult ? (
+        <Card padding="lg" tone="forest">
+          <StatePanel
+            action={
+              <Link className={buttonClassName({ variant: 'secondary' })} to="/dashboard">
+                Back to dashboard
+              </Link>
+            }
+            description={`The official reveal is scheduled for ${revealDisplay}. Your gift remains locked until the backend activates reveal.`}
+            state="disabled"
+            title="Your gift is still wrapped"
+          />
+        </Card>
+      ) : (
+        <Card padding="lg" tone="forest">
+          <div className="page-stack">
+            <div>
+              <StatusBadge label="Official Reveal Active" tone="success" />
+            </div>
+
+            <GiftRevealScene
+              childName={childResult.childName}
+              childRegNo={childResult.childRegNo}
+              exchangeNote={`Revealed ${formatUtcInEventTimezone(childResult.revealActivatedAt, childResult.timezone)}`}
+            />
+
+            <p className="muted-note">
+              You see only your own assigned Christmas Child. Your Christmas Mom remains secret
+              until the official gift exchange.
+            </p>
+
+            <div className="form-actions">
+              <Link className={buttonClassName({ variant: 'ghost' })} to="/dashboard">
+                Back to dashboard
+              </Link>
+            </div>
+          </div>
+        </Card>
+      )}
     </>
   );
 }
@@ -233,7 +240,7 @@ export function RevealPage() {
       <PageContainer size="narrow">
         <div className="page-stack">
           <StudentAuthGuard unconfiguredFallback={<RevealPreviewContent />}>
-            <AuthenticatedRevealGateContent />
+            <AuthenticatedRevealContent />
           </StudentAuthGuard>
         </div>
       </PageContainer>

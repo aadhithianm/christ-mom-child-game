@@ -11,6 +11,7 @@ Apply all SQL migrations in chronological order using either:
   2. `supabase/migrations/202612120002_phase05_student_profile_rpc.sql`
   3. `supabase/migrations/202612120003_phase06_admin_schema.sql`
   4. `supabase/migrations/202612120004_phase07_assignments_schema.sql`
+  5. `supabase/migrations/202612120005_phase08_reveal_and_notifications.sql`
 - **Supabase CLI:** `supabase db push` after linking your project.
 
 This creates:
@@ -38,6 +39,10 @@ Deploy the Edge Functions:
 - `supabase/functions/resend-magic-link` (`verify_jwt = false`)
 - `supabase/functions/admin-email-correction` (`verify_jwt = true`)
 - `supabase/functions/confirm-email-change` (`verify_jwt = false`)
+- `supabase/functions/activate-reveal` (`verify_jwt = false`, enforces admin JWT or `x-scheduler-secret`)
+- `supabase/functions/dispatch-notifications` (`verify_jwt = true`, admin-only outbox retry)
+
+Set `REVEAL_SCHEDULER_SECRET` in Supabase Edge Function secrets for scheduled automatic reveal invocation (e.g., via Supabase Cron / `pg_cron` calling `activate-reveal` with `{"mode":"scheduler"}` and header `x-scheduler-secret`).
 
 To grant an administrator account access, insert their `auth.users.id` into `public.admin_roles` from the Supabase SQL Editor:
 
