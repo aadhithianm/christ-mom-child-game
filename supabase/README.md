@@ -12,7 +12,10 @@ Apply all SQL migrations in chronological order using either:
   3. `supabase/migrations/202612120003_phase06_admin_schema.sql`
   4. `supabase/migrations/202612120004_phase07_assignments_schema.sql`
   5. `supabase/migrations/202612120005_phase08_reveal_and_notifications.sql`
+  6. `supabase/migrations/202612120006_phase09_security_hardening.sql`
 - **Supabase CLI:** `supabase db push` after linking your project.
+
+For full production deployment, GitHub Pages setup, redirect allow-lists, and rollback/recovery steps, see [`docs/DEPLOYMENT_AND_RECOVERY.md`](../docs/DEPLOYMENT_AND_RECOVERY.md).
 
 This creates:
 - `public.event_settings` (seeded with `"Christmas Child 2026"`, `"Asia/Kolkata"`, `registration_open = true`)

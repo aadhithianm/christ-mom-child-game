@@ -85,9 +85,14 @@ export async function sendAdminSignInLink(
   }
 
   const email = normalizeEmail(rawEmail);
+  const fallbackBase =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}${import.meta.env.BASE_URL}`
+      : 'http://localhost:5173/';
   const siteUrl = (
-    import.meta.env.VITE_SITE_URL ??
-    (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173')
+    import.meta.env.VITE_SITE_URL && import.meta.env.VITE_SITE_URL.trim() !== ''
+      ? import.meta.env.VITE_SITE_URL
+      : fallbackBase
   ).replace(/\/$/, '');
 
   await client.auth.signInWithOtp({
