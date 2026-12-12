@@ -13,13 +13,13 @@ test-results/
 .env.*
 !.env.example
 
-# Local student seed CSVs (never commit PII)
-/docs.
-docs/*.csv
-supabase/seed/*.csv
+# Documentation & prompts
+docs/
+docs/**
+docs/prompts/
+prompts/
 
 # Local student seed CSVs (never commit PII)
-docs/*.csv
 supabase/seed/*.csv
 
 # Logs
