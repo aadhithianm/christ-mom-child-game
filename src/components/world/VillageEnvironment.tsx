@@ -1,7 +1,11 @@
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import type { ScrollChoreographyState } from '../interactions';
 import { useOptionalGlbScene } from './glbAssets';
+import { getRadialGlowTexture } from './radialGlowTexture';
+import { getScenePalette, type ScenePalette } from './scenePalette';
+import { computeWindowWarmth } from './scrollTimeline';
 import { SnowSystem } from './SnowSystem';
 import type { WorldSceneMode } from './VillageStaticFallback';
 
@@ -9,7 +13,9 @@ interface VillageEnvironmentProps {
   mode: WorldSceneMode;
   isMobile: boolean;
   isPaused: boolean;
+  reducedMotion?: boolean;
   effectsEnabled?: boolean;
+  scrollRef?: RefObject<ScrollChoreographyState>;
   warmedLanterns?: readonly string[];
   treeChimeCount?: number;
   onToggleLantern?: (lanternId: string) => void;
@@ -22,6 +28,7 @@ interface TreePlacement {
   scale: number;
 }
 
+// Clear central sightline so foreground Hero Cottage doorstep & left/right story cards stay unobstructed
 const DESKTOP_TREES: readonly TreePlacement[] = [
   { x: -6.8, z: -4.2, scale: 1.15 },
   { x: -5.4, z: -2.1, scale: 0.95 },
@@ -41,6 +48,166 @@ const DESKTOP_TREES: readonly TreePlacement[] = [
 
 const MOBILE_TREES: readonly TreePlacement[] = DESKTOP_TREES.slice(0, 7);
 
+/**
+ * Code-built Hero Delivery Cottage centered at [0, 0, 0] (Change #3):
+ * starts dark under snowy moonlight and transitions window glass & doorstep
+ * lantern warmth deterministically from 0.68 -> 0.80 as Santa delivers the gift.
+ */
+function HeroDeliveryHouse({
+  mode,
+  palette,
+  scrollRef,
+  lanternWarmthCount,
+}: {
+  mode: WorldSceneMode;
+  palette: ScenePalette;
+  scrollRef?: RefObject<ScrollChoreographyState>;
+  lanternWarmthCount: number;
+}) {
+  const leftWindowMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const rightWindowMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const transomMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const doorstepGlowRef = useRef<THREE.SpriteMaterial>(null);
+
+  const offColor = useMemo(() => new THREE.Color(palette.windowOffHex), [palette.windowOffHex]);
+  const onColor = useMemo(() => new THREE.Color(palette.windowOnHex), [palette.windowOnHex]);
+  const workingColor = useMemo(() => new THREE.Color(), []);
+  const glowMap = useMemo(() => getRadialGlowTexture(), []);
+
+  useFrame(() => {
+    const baseWarmth =
+      mode === 'waiting'
+        ? 0.8
+        : scrollRef
+          ? computeWindowWarmth(scrollRef.current.smoothedProgress)
+          : 0;
+    const totalWarmth = Math.min(1.2, baseWarmth + lanternWarmthCount * 0.12);
+
+    workingColor.copy(offColor).lerp(onColor, Math.min(1, totalWarmth));
+
+    for (const mat of [
+      leftWindowMatRef.current,
+      rightWindowMatRef.current,
+      transomMatRef.current,
+    ]) {
+      if (mat) {
+        mat.color.copy(workingColor);
+        mat.emissive.copy(onColor);
+        mat.emissiveIntensity = totalWarmth * 1.9;
+      }
+    }
+
+    if (doorstepGlowRef.current) {
+      doorstepGlowRef.current.opacity = totalWarmth * 0.45;
+    }
+  });
+
+  return (
+    <group position={[0, 0, 0]}>
+      {/* Stone plinth & walls */}
+      <mesh position={[0, 0.1, 0]}>
+        <boxGeometry args={[2.55, 0.2, 1.95]} />
+        <meshStandardMaterial color={palette.forestHex} roughness={0.95} />
+      </mesh>
+      <mesh position={[0, 0.86, 0]}>
+        <boxGeometry args={[2.35, 1.32, 1.78]} />
+        <meshStandardMaterial color={palette.plasterHex} roughness={0.86} />
+      </mesh>
+
+      {/* Pitched cranberry roof + snow cap */}
+      <mesh position={[0, 1.95, 0]} rotation={[0, Math.PI / 4, 0]} scale={[1.28, 1, 1.05]}>
+        <coneGeometry args={[1.5, 1.0, 4]} />
+        <meshStandardMaterial color={palette.cranberryHex} roughness={0.78} />
+      </mesh>
+      <mesh position={[0, 2.02, 0]} rotation={[0, Math.PI / 4, 0]} scale={[1.22, 0.94, 1.0]}>
+        <coneGeometry args={[1.42, 0.92, 4]} />
+        <meshStandardMaterial
+          color={palette.snowHex}
+          emissive={palette.snowEmissiveHex}
+          emissiveIntensity={0.22}
+          roughness={0.9}
+        />
+      </mesh>
+
+      {/* Brick chimney + snow cap */}
+      <mesh position={[0.68, 2.02, -0.22]}>
+        <boxGeometry args={[0.3, 0.82, 0.3]} />
+        <meshStandardMaterial color={palette.cranberryHex} roughness={0.88} />
+      </mesh>
+      <mesh position={[0.68, 2.45, -0.22]}>
+        <boxGeometry args={[0.36, 0.08, 0.36]} />
+        <meshStandardMaterial color={palette.snowHex} roughness={0.9} />
+      </mesh>
+
+      {/* Snow-trimmed doorstep landing pad + stone step (target for gift drop at z=1.38) */}
+      <mesh position={[0, 0.06, 1.34]}>
+        <boxGeometry args={[1.08, 0.12, 0.68]} />
+        <meshStandardMaterial color={palette.snowHex} roughness={0.88} />
+      </mesh>
+      <mesh position={[0, 0.03, 1.72]}>
+        <boxGeometry args={[0.88, 0.06, 0.24]} />
+        <meshStandardMaterial color={palette.mutedSageHex} roughness={0.92} />
+      </mesh>
+
+      {/* Front wood door, festive wreath, and transom light */}
+      <mesh position={[0, 0.56, 0.9]}>
+        <boxGeometry args={[0.48, 0.88, 0.06]} />
+        <meshStandardMaterial color={palette.woodHex} roughness={0.75} />
+      </mesh>
+      <mesh position={[0, 0.72, 0.94]}>
+        <torusGeometry args={[0.13, 0.03, 8, 18]} />
+        <meshStandardMaterial color={palette.forestHex} roughness={0.85} />
+      </mesh>
+      <mesh position={[0, 0.6, 0.94]}>
+        <sphereGeometry args={[0.03, 8, 8]} />
+        <meshStandardMaterial color={palette.cranberryHex} roughness={0.6} />
+      </mesh>
+      <mesh position={[0, 1.12, 0.9]}>
+        <planeGeometry args={[0.36, 0.14]} />
+        <meshStandardMaterial color={palette.windowOffHex} ref={transomMatRef} />
+      </mesh>
+
+      {/* Left & right mullioned cottage windows */}
+      {[-0.68, 0.68].map((xOffset, idx) => (
+        <group key={xOffset} position={[xOffset, 0.78, 0.9]}>
+          <mesh position={[0, 0, -0.01]}>
+            <boxGeometry args={[0.52, 0.52, 0.04]} />
+            <meshStandardMaterial color={palette.woodHex} roughness={0.85} />
+          </mesh>
+          <mesh position={[0, 0, 0.015]}>
+            <planeGeometry args={[0.4, 0.4]} />
+            <meshStandardMaterial
+              color={palette.windowOffHex}
+              ref={idx === 0 ? leftWindowMatRef : rightWindowMatRef}
+            />
+          </mesh>
+          <mesh position={[0, 0, 0.025]}>
+            <boxGeometry args={[0.03, 0.42, 0.02]} />
+            <meshStandardMaterial color={palette.woodHex} roughness={0.85} />
+          </mesh>
+          <mesh position={[0, 0, 0.025]}>
+            <boxGeometry args={[0.42, 0.03, 0.02]} />
+            <meshStandardMaterial color={palette.woodHex} roughness={0.85} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Soft radial additive window-spill halo */}
+      <sprite position={[0, 0.72, 1.25]} scale={[2.6, 1.6, 1]}>
+        <spriteMaterial
+          blending={THREE.AdditiveBlending}
+          color={palette.warmGlowHex}
+          depthWrite={false}
+          map={glowMap}
+          opacity={0}
+          ref={doorstepGlowRef}
+          transparent
+        />
+      </sprite>
+    </group>
+  );
+}
+
 function GlbPineAccent({
   position,
   scale,
@@ -58,14 +225,16 @@ function GlbPineAccent({
   );
 }
 
-function Cottage({
+function BackgroundCottage({
   position,
   rotationY = 0,
-  roofColor = '#8d2638',
+  palette,
+  roofColor,
   glbTemplate,
 }: {
   position: [number, number, number];
   rotationY?: number;
+  palette: ScenePalette;
   roofColor?: string;
   glbTemplate: THREE.Group | null;
 }) {
@@ -73,41 +242,41 @@ function Cottage({
 
   if (cloned) {
     return (
-      <group position={position} rotation={[0, rotationY, 0]} scale={[0.82, 0.82, 0.82]}>
+      <group position={position} rotation={[0, rotationY, 0]} scale={[0.72, 0.72, 0.72]}>
         <primitive object={cloned} />
       </group>
     );
   }
 
   return (
-    <group position={position} rotation={[0, rotationY, 0]}>
+    <group position={position} rotation={[0, rotationY, 0]} scale={[0.85, 0.85, 0.85]}>
       <mesh position={[0, 0.55, 0]}>
         <boxGeometry args={[1.6, 1.1, 1.3]} />
-        <meshStandardMaterial color="#184234" roughness={0.85} />
+        <meshStandardMaterial color={palette.forestHex} roughness={0.85} />
       </mesh>
       <mesh position={[0, 1.45, 0]} rotation={[0, Math.PI / 4, 0]}>
         <coneGeometry args={[1.28, 0.85, 4]} />
-        <meshStandardMaterial color={roofColor} roughness={0.75} />
+        <meshStandardMaterial color={roofColor ?? palette.cranberryHex} roughness={0.75} />
       </mesh>
       <mesh position={[0, 1.52, 0]} rotation={[0, Math.PI / 4, 0]}>
         <coneGeometry args={[1.18, 0.78, 4]} />
-        <meshStandardMaterial color="#f8f2e7" roughness={0.92} />
-      </mesh>
-      <mesh position={[0.42, 1.58, -0.25]}>
-        <boxGeometry args={[0.22, 0.5, 0.22]} />
-        <meshStandardMaterial color="#4b2e26" roughness={0.9} />
+        <meshStandardMaterial color={palette.snowHex} roughness={0.92} />
       </mesh>
       <mesh position={[-0.38, 0.62, 0.66]}>
         <planeGeometry args={[0.32, 0.34]} />
-        <meshStandardMaterial color="#f8f2e7" emissive="#d6ad60" emissiveIntensity={1.2} />
+        <meshStandardMaterial
+          color={palette.ivoryHex}
+          emissive={palette.goldHex}
+          emissiveIntensity={0.85}
+        />
       </mesh>
       <mesh position={[0.38, 0.62, 0.66]}>
         <planeGeometry args={[0.32, 0.34]} />
-        <meshStandardMaterial color="#f8f2e7" emissive="#d6ad60" emissiveIntensity={1.2} />
-      </mesh>
-      <mesh position={[0, 0.34, 0.66]}>
-        <planeGeometry args={[0.28, 0.62]} />
-        <meshStandardMaterial color="#6b1b29" roughness={0.7} />
+        <meshStandardMaterial
+          color={palette.ivoryHex}
+          emissive={palette.goldHex}
+          emissiveIntensity={0.85}
+        />
       </mesh>
     </group>
   );
@@ -116,12 +285,14 @@ function Cottage({
 function LanternPost({
   id,
   position,
+  palette,
   warmed = false,
   interactive = false,
   onToggle,
 }: {
   id?: string;
   position: [number, number, number];
+  palette: ScenePalette;
   warmed?: boolean;
   interactive?: boolean;
   onToggle?: (lanternId: string) => void;
@@ -154,19 +325,19 @@ function LanternPost({
     >
       <mesh position={[0, 0.55, 0]}>
         <cylinderGeometry args={[0.03, 0.04, 1.1, 8]} />
-        <meshStandardMaterial color="#2a241d" metalness={0.3} roughness={0.6} />
+        <meshStandardMaterial color={palette.woodHex} metalness={0.3} roughness={0.6} />
       </mesh>
       <mesh position={[0, 1.15, 0]}>
         <boxGeometry args={[0.16, 0.2, 0.16]} />
         <meshStandardMaterial
-          color="#f8f2e7"
-          emissive={warmed ? '#f3ca78' : '#d6ad60'}
-          emissiveIntensity={warmed ? 2.6 : hovered ? 1.9 : 1.45}
+          color={palette.ivoryHex}
+          emissive={warmed ? palette.warmGlowHex : palette.goldHex}
+          emissiveIntensity={warmed ? 2.5 : hovered ? 1.9 : 1.35}
         />
       </mesh>
       <mesh position={[0, 1.29, 0]} rotation={[0, Math.PI / 4, 0]}>
         <coneGeometry args={[0.14, 0.1, 4]} />
-        <meshStandardMaterial color="#2a241d" roughness={0.7} />
+        <meshStandardMaterial color={palette.woodHex} roughness={0.7} />
       </mesh>
     </group>
   );
@@ -174,13 +345,17 @@ function LanternPost({
 
 function CentralTree({
   position,
+  palette,
   pineTemplate,
   chimeCount = 0,
+  reducedMotion = false,
   onChime,
 }: {
   position: [number, number, number];
+  palette: ScenePalette;
   pineTemplate: THREE.Group | null;
   chimeCount?: number;
+  reducedMotion?: boolean;
   onChime?: () => void;
 }) {
   const treeRef = useRef<THREE.Group>(null);
@@ -198,7 +373,10 @@ function CentralTree({
 
   useFrame(() => {
     const group = treeRef.current;
-    if (!group) {
+    if (!group || reducedMotion) {
+      if (group) {
+        group.rotation.z = 0;
+      }
       return;
     }
     const elapsed = (performance.now() - chimeStartRef.current) / 1000;
@@ -236,30 +414,34 @@ function CentralTree({
       scale={hovered ? 1.03 : 1}
     >
       {cloned ? (
-        <group scale={[1.25, 1.25, 1.25]}>
+        <group scale={[0.92, 0.92, 0.92]}>
           <primitive object={cloned} />
         </group>
       ) : (
         <>
           <mesh position={[0, 0.3, 0]}>
             <cylinderGeometry args={[0.14, 0.18, 0.6, 8]} />
-            <meshStandardMaterial color="#4b2e26" roughness={0.9} />
+            <meshStandardMaterial color={palette.woodHex} roughness={0.9} />
           </mesh>
           <mesh position={[0, 0.95, 0]}>
             <coneGeometry args={[0.92, 1.1, 9]} />
-            <meshStandardMaterial color="#12372a" roughness={0.85} />
+            <meshStandardMaterial color={palette.forestHex} roughness={0.85} />
           </mesh>
           <mesh position={[0, 1.58, 0]}>
             <coneGeometry args={[0.7, 0.95, 9]} />
-            <meshStandardMaterial color="#164435" roughness={0.85} />
+            <meshStandardMaterial color={palette.forestRoofHex} roughness={0.85} />
           </mesh>
           <mesh position={[0, 2.15, 0]}>
             <coneGeometry args={[0.45, 0.8, 9]} />
-            <meshStandardMaterial color="#1b5140" roughness={0.85} />
+            <meshStandardMaterial color={palette.forestHex} roughness={0.85} />
           </mesh>
           <mesh position={[0, 2.66, 0]}>
             <octahedronGeometry args={[0.14, 0]} />
-            <meshStandardMaterial color="#f8f2e7" emissive="#d6ad60" emissiveIntensity={1.6} />
+            <meshStandardMaterial
+              color={palette.ivoryHex}
+              emissive={palette.goldHex}
+              emissiveIntensity={1.6}
+            />
           </mesh>
         </>
       )}
@@ -267,20 +449,30 @@ function CentralTree({
   );
 }
 
-function VillageClockTower({ position }: { position: [number, number, number] }) {
+function VillageClockTower({
+  position,
+  palette,
+}: {
+  position: [number, number, number];
+  palette: ScenePalette;
+}) {
   return (
     <group position={position}>
       <mesh position={[0, 1.25, 0]}>
         <boxGeometry args={[0.95, 2.5, 0.95]} />
-        <meshStandardMaterial color="#164032" roughness={0.85} />
+        <meshStandardMaterial color={palette.forestHex} roughness={0.85} />
       </mesh>
       <mesh position={[0, 2.95, 0]} rotation={[0, Math.PI / 4, 0]}>
         <coneGeometry args={[0.8, 1.05, 4]} />
-        <meshStandardMaterial color="#8d2638" roughness={0.75} />
+        <meshStandardMaterial color={palette.cranberryHex} roughness={0.75} />
       </mesh>
       <mesh position={[0, 1.85, 0.49]}>
         <circleGeometry args={[0.28, 20]} />
-        <meshStandardMaterial color="#f8f2e7" emissive="#d6ad60" emissiveIntensity={0.85} />
+        <meshStandardMaterial
+          color={palette.ivoryHex}
+          emissive={palette.goldHex}
+          emissiveIntensity={0.85}
+        />
       </mesh>
     </group>
   );
@@ -290,14 +482,18 @@ export function VillageEnvironment({
   mode,
   isMobile,
   isPaused,
+  reducedMotion = false,
   effectsEnabled = true,
+  scrollRef,
   warmedLanterns = [],
   treeChimeCount = 0,
   onToggleLantern,
   onTreeChime,
 }: VillageEnvironmentProps) {
+  const palette = useMemo(() => getScenePalette(), []);
   const cottageTemplate = useOptionalGlbScene('christmas_cottage.glb');
   const pineTemplate = useOptionalGlbScene('snow_covered_pine.glb');
+
   const treeCanopyRef = useRef<THREE.InstancedMesh>(null);
   const treeTrunkRef = useRef<THREE.InstancedMesh>(null);
 
@@ -339,58 +535,75 @@ export function VillageEnvironment({
 
   return (
     <group>
-      <SnowSystem effectsEnabled={effectsEnabled} isMobile={isMobile} isPaused={isPaused} />
+      <SnowSystem
+        effectsEnabled={effectsEnabled}
+        isMobile={isMobile}
+        isPaused={isPaused}
+        reducedMotion={reducedMotion}
+      />
 
-      {/* Cottages */}
-      <Cottage glbTemplate={cottageTemplate} position={[-2.4, 0, -1.3]} rotationY={0.28} />
+      {/* Hero Delivery Cottage in foreground (windows warm deterministically across 0.68..0.80) */}
+      <HeroDeliveryHouse
+        lanternWarmthCount={warmedLanterns.length}
+        mode={mode}
+        palette={palette}
+        scrollRef={scrollRef}
+      />
+
+      {/* Normalized GLB village houses framing the background arc */}
+      <BackgroundCottage
+        glbTemplate={cottageTemplate}
+        palette={palette}
+        position={[-4.5, 0, -3.2]}
+        rotationY={0.42}
+      />
       {mode === 'waiting' ? (
-        <VillageClockTower position={[2.25, 0, -1.7]} />
+        <VillageClockTower palette={palette} position={[3.2, 0, -2.2]} />
       ) : (
-        <Cottage
+        <BackgroundCottage
           glbTemplate={cottageTemplate}
-          position={[2.35, 0, -1.55]}
-          roofColor="#1f4e3d"
-          rotationY={-0.32}
+          palette={palette}
+          position={[4.6, 0, -3.5]}
+          roofColor={palette.forestRoofHex}
+          rotationY={-0.46}
         />
       )}
 
-      {/* Interactive Central Village Christmas Tree */}
+      {/* Interactive Central Village Pine */}
       <CentralTree
         chimeCount={treeChimeCount}
         onChime={onTreeChime}
+        palette={palette}
         pineTemplate={pineTemplate}
-        position={[0, 0, -1.45]}
+        position={[-3.3, 0, -0.9]}
+        reducedMotion={reducedMotion}
       />
 
-      {/* Interactive Pathway Lanterns */}
+      {/* Interactive Pathway Lanterns flanking Hero Cottage */}
       <LanternPost
         id="west"
         interactive={Boolean(onToggleLantern)}
         onToggle={onToggleLantern}
-        position={[-1.45, 0, 1.3]}
+        palette={palette}
+        position={[-1.55, 0, 1.85]}
         warmed={warmedLanterns.includes('west')}
       />
       <LanternPost
         id="east"
         interactive={Boolean(onToggleLantern)}
         onToggle={onToggleLantern}
-        position={[1.45, 0, 1.3]}
+        palette={palette}
+        position={[1.55, 0, 1.85]}
         warmed={warmedLanterns.includes('east')}
       />
-      {!isMobile && (
-        <>
-          <LanternPost position={[-3.3, 0, 0.35]} />
-          <LanternPost position={[3.3, 0, 0.35]} />
-        </>
-      )}
 
-      {/* Cloned GLB pines for midground detail when loaded */}
+      {/* Cloned normalized GLB pines for midground detail */}
       {pineTemplate
         ? foregroundGlbPines.map((tree) => (
             <GlbPineAccent
               key={`${String(tree.x)}-${String(tree.z)}`}
               position={[tree.x, 0, tree.z]}
-              scale={tree.scale * 0.72}
+              scale={tree.scale * 0.68}
               template={pineTemplate}
             />
           ))
@@ -404,14 +617,14 @@ export function VillageEnvironment({
             ref={treeTrunkRef}
           >
             <cylinderGeometry args={[0.08, 0.11, 0.5, 6]} />
-            <meshStandardMaterial color="#4b2e26" roughness={0.9} />
+            <meshStandardMaterial color={palette.woodHex} roughness={0.9} />
           </instancedMesh>
           <instancedMesh
             args={[undefined, undefined, instancedBackdropTrees.length]}
             ref={treeCanopyRef}
           >
             <coneGeometry args={[0.56, 1.45, 7]} />
-            <meshStandardMaterial color="#12372a" roughness={0.88} />
+            <meshStandardMaterial color={palette.forestHex} roughness={0.88} />
           </instancedMesh>
         </>
       ) : null}

@@ -52,6 +52,7 @@ export function ChristmasInteractionProvider({ children }: ChristmasInteractionP
 
   const scrollRef = useRef<ScrollChoreographyState>({
     progress: 0,
+    smoothedProgress: 0,
     activeChapter: 0,
     isScrolling: false,
     lastScrollMs: 0,

@@ -26,7 +26,28 @@ function getLoader(): GLTFLoader {
 }
 
 /**
- * Lazily loads a starter GLB model once and caches the parsed scene root.
+ * Phase 0 inspection showed all five trimesh-generated GLBs use Z-up axes.
+ * Rotate once (-PI/2 on X) and rest bounding-box base at Y = 0 so every
+ * asset shares Y-up, metric scale, and +X forward for sleigh/reindeer.
+ */
+function normalizeLoadedGlbRoot(rawScene: THREE.Group): THREE.Group {
+  const pivot = new THREE.Group();
+  rawScene.rotation.x = -Math.PI / 2;
+  rawScene.updateMatrixWorld(true);
+
+  const box = new THREE.Box3().setFromObject(rawScene);
+  if (!box.isEmpty()) {
+    const centerX = (box.min.x + box.max.x) * 0.5;
+    const centerZ = (box.min.z + box.max.z) * 0.5;
+    rawScene.position.set(-centerX, -box.min.y, -centerZ);
+  }
+
+  pivot.add(rawScene);
+  return pivot;
+}
+
+/**
+ * Lazily loads a starter GLB model once and caches the normalized scene root.
  * Returns null cleanly if fetch/WebGL/parsing fails (e.g. JSDOM or offline fallback).
  */
 export function loadOptionalGlbScene(filename: GlbAssetName): Promise<THREE.Group | null> {
@@ -45,7 +66,7 @@ export function loadOptionalGlbScene(filename: GlbAssetName): Promise<THREE.Grou
       getLoader().load(
         url,
         (gltf) => {
-          resolve(gltf.scene);
+          resolve(normalizeLoadedGlbRoot(gltf.scene));
         },
         undefined,
         () => {
@@ -62,8 +83,8 @@ export function loadOptionalGlbScene(filename: GlbAssetName): Promise<THREE.Grou
 }
 
 /**
- * Returns a fresh cloned scene instance of an optional GLB model once loaded,
- * or null while loading / on fallback.
+ * Returns a fresh cloned scene instance of an optional normalized GLB model once
+ * loaded, or null while loading / on fallback.
  */
 export function useOptionalGlbScene(filename: GlbAssetName): THREE.Group | null {
   const [template, setTemplate] = useState<THREE.Group | null>(null);

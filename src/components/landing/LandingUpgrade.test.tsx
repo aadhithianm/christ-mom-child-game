@@ -86,11 +86,9 @@ describe('Landing Page Three-Layer Upgrade (Prompts 01 & 02)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Light lantern' }));
     expect(screen.getByText(/west pathway lantern warmed/i)).toBeInTheDocument();
-    expect(screen.getByText(/1\/2 lanterns lit · 0 tree chimes/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Chime tree' }));
     expect(screen.getByText(/golden ornaments chimed/i)).toBeInTheDocument();
-    expect(screen.getByText(/1\/2 lanterns lit · 1 tree chimes/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Wave to Santa' }));
     expect(screen.getByText(/santa waved back from the sleigh/i)).toBeInTheDocument();

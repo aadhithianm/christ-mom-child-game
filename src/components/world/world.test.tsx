@@ -2,6 +2,11 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChristmasWorldScene } from './ChristmasWorldScene';
+import {
+  computeGiftTimelineState,
+  computeSleighProgressU,
+  computeWindowWarmth,
+} from './scrollTimeline';
 
 function mockMatchMedia(reducedMotion: boolean) {
   Object.defineProperty(window, 'matchMedia', {
@@ -97,10 +102,12 @@ describe('ChristmasWorldScene', () => {
       expect(screen.getByTestId('mock-village-canvas')).toBeInTheDocument();
     });
 
-    expect(screen.getByText('Santa’s sleigh is crossing the snowy village.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Scroll through the village as Santa brings the gift.'),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Simulate delivery' }));
-    expect(screen.getByText('Santa’s sleigh delivered your holiday note.')).toBeInTheDocument();
+    expect(screen.getByText('Santa’s sleigh delivered your doorstep gift.')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Static view' }));
     expect(screen.queryByTestId('mock-village-canvas')).not.toBeInTheDocument();
@@ -136,5 +143,31 @@ describe('ChristmasWorldScene', () => {
       }),
     ).toBeInTheDocument();
     expect(screen.getByText('Winter village square with distant sleigh pass.')).toBeInTheDocument();
+  });
+});
+
+describe('scrollTimeline pure story evaluators', () => {
+  it('maps 0..1 progress monotonically to sleigh flight, doorstep gift landing, and window warmth', () => {
+    expect(computeSleighProgressU(0).u).toBeCloseTo(0.04, 2);
+    expect(computeSleighProgressU(0.5).u).toBeCloseTo(0.5, 2);
+    expect(computeSleighProgressU(0.62).u).toBeCloseTo(0.5, 2);
+    expect(computeSleighProgressU(1).visible).toBe(false);
+
+    expect(computeGiftTimelineState(0.5).visible).toBe(false);
+    const midDrop = computeGiftTimelineState(0.6);
+    expect(midDrop.visible).toBe(true);
+    expect(midDrop.landed).toBe(false);
+
+    const landed = computeGiftTimelineState(0.66);
+    expect(landed.visible).toBe(true);
+    expect(landed.landed).toBe(true);
+
+    const settled = computeGiftTimelineState(0.7);
+    expect(settled.landed).toBe(true);
+    expect(settled.position[1]).toBeCloseTo(0.22, 2);
+
+    expect(computeWindowWarmth(0.66)).toBe(0);
+    expect(computeWindowWarmth(0.74)).toBeGreaterThan(0.4);
+    expect(computeWindowWarmth(0.8)).toBe(1);
   });
 });

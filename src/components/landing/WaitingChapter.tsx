@@ -2,13 +2,11 @@ import { useChristmasInteraction } from '../interactions';
 import { Button, Card } from '../ui';
 
 /**
- * Chapter 3 (55–80%): The Waiting + accessible interactive village micro-controls.
+ * Chapter 3 (55–80%): The Waiting + accessible interactive village actions.
  * Confirms that assignments stay sealed on the server until reveal activation.
  */
 export function WaitingChapter() {
   const interaction = useChristmasInteraction();
-  const warmedCount = interaction?.warmedLanterns.length ?? 0;
-  const chimeCount = interaction?.treeChimeCount ?? 0;
 
   const handleLightNextLantern = () => {
     if (!interaction) {
@@ -41,15 +39,12 @@ export function WaitingChapter() {
             another student&apos;s match.
           </p>
 
-          <div className="cc-play-bar" role="group" aria-label="Interactive village activities">
+          <div aria-label="Interactive village activities" className="cc-play-bar" role="group">
             <div className="page-stack" style={{ gap: '0.35rem' }}>
               <span className="page-eyebrow">Explore the Winter Village</span>
               <p aria-live="polite" className="cc-play-note">
                 {interaction?.playNote ??
-                  'Move your pointer to guide Santa’s sleigh, or click lanterns, tree ornaments, and sky stars.'}{' '}
-                <strong>
-                  ({String(warmedCount)}/2 lanterns lit · {String(chimeCount)} tree chimes)
-                </strong>
+                  'Watch the sleigh pause above the cottage and deliver the gift, or tap the lanterns, pine tree, and sleigh.'}
               </p>
             </div>
 

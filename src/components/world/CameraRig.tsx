@@ -2,6 +2,16 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { type RefObject, useMemo } from 'react';
 import * as THREE from 'three';
 import type { PointerTarget, ScrollChoreographyState } from '../interactions';
+import {
+  HERO_DOORSTEP_POS,
+  computeGiftTimelineState,
+  computeSleighProgressU,
+  createCameraLookCurve,
+  createCameraPositionCurve,
+  createStorySleighCurve,
+  rangeProgress,
+  smoothstep01,
+} from './scrollTimeline';
 import type { WorldSceneMode } from './VillageStaticFallback';
 
 export interface CameraRigProps {
@@ -9,79 +19,103 @@ export interface CameraRigProps {
   variant?: 'compact' | 'immersive';
   isMobile: boolean;
   isPaused: boolean;
+  reducedMotion?: boolean;
   pointerRef?: RefObject<PointerTarget>;
   scrollRef?: RefObject<ScrollChoreographyState>;
 }
 
-interface ChapterCameraKeyframe {
-  position: [number, number, number];
-  lookAt: [number, number, number];
-}
-
-const CHAPTER_KEYFRAMES: readonly ChapterCameraKeyframe[] = [
-  { position: [0, 2.85, 10.4], lookAt: [0, 1.05, -0.5] },
-  { position: [-1.15, 2.3, 8.2], lookAt: [-1.1, 0.95, -1.2] },
-  { position: [1.1, 2.45, 7.8], lookAt: [0.65, 1.3, -1.45] },
-  { position: [0, 2.05, 6.8], lookAt: [0, 1.35, -1.45] },
-];
-
 /**
- * Sole owner of scene camera position and look-at transforms on / and /dashboard.
+ * Sole owner of scene camera position, look-at, and portrait FOV adaptation.
+ * In landing mode, camera position and target follow scrollRef.smoothedProgress
+ * with blended focus onto the arriving sleigh and doorstep gift drop.
  */
 export function CameraRig({
   mode,
   variant = 'compact',
   isMobile,
   isPaused,
+  reducedMotion = false,
   pointerRef,
   scrollRef,
 }: CameraRigProps) {
-  const { camera } = useThree();
-  const targetPos = useMemo(() => new THREE.Vector3(0, 2.85, 10.4), []);
-  const targetLook = useMemo(() => new THREE.Vector3(0, 1.05, -0.5), []);
-  const currentLook = useMemo(() => new THREE.Vector3(0, 1.05, -0.5), []);
+  const { camera, size } = useThree();
+  const posCurve = useMemo(() => createCameraPositionCurve(), []);
+  const lookCurve = useMemo(() => createCameraLookCurve(), []);
+  const sleighCurve = useMemo(() => createStorySleighCurve(), []);
+
+  const targetPos = useMemo(() => new THREE.Vector3(1.6, 2.55, 11.4), []);
+  const targetLook = useMemo(() => new THREE.Vector3(0, 1.15, 0), []);
+  const currentLook = useMemo(() => new THREE.Vector3(0, 1.15, 0), []);
+  const sleighTarget = useMemo(() => new THREE.Vector3(), []);
+  const giftTarget = useMemo(() => new THREE.Vector3(), []);
 
   useFrame((_state, delta) => {
-    if (isPaused) {
+    if (isPaused && !reducedMotion) {
       return;
     }
 
-    const zOffset = isMobile ? 1.25 : 0;
+    const aspect = size.height > 0 ? size.width / size.height : 1.6;
+    const portraitBoost = THREE.MathUtils.clamp(1 - aspect, 0, 0.65);
 
-    if (mode === 'waiting' || !scrollRef) {
-      targetPos.set(0, 2.85, 10.4 + zOffset);
-      targetLook.set(0, 1.05, -0.5);
-    } else {
-      const p = THREE.MathUtils.clamp(scrollRef.current.progress, 0, 1);
-      const scaled = p * (CHAPTER_KEYFRAMES.length - 1);
-      const lowerIdx = Math.min(CHAPTER_KEYFRAMES.length - 2, Math.floor(scaled));
-      const upperIdx = lowerIdx + 1;
-      const frac = scaled - lowerIdx;
-
-      const a = CHAPTER_KEYFRAMES[lowerIdx];
-      const b = CHAPTER_KEYFRAMES[upperIdx];
-
-      const pointer = pointerRef?.current;
-      const parallaxActive = variant === 'immersive' && !isMobile && Boolean(pointer?.active);
-      const scrollWeight = scrollRef.current.isScrolling ? 0.3 : 1;
-      const px = parallaxActive && pointer ? pointer.x * 0.36 * scrollWeight : 0;
-      const py = parallaxActive && pointer ? pointer.y * 0.16 * scrollWeight : 0;
-
-      targetPos.set(
-        THREE.MathUtils.lerp(a.position[0], b.position[0], frac) + px,
-        THREE.MathUtils.lerp(a.position[1], b.position[1], frac) + py,
-        THREE.MathUtils.lerp(a.position[2], b.position[2], frac) + zOffset,
-      );
-      targetLook.set(
-        THREE.MathUtils.lerp(a.lookAt[0], b.lookAt[0], frac) + px * 0.3,
-        THREE.MathUtils.lerp(a.lookAt[1], b.lookAt[1], frac) + py * 0.25,
-        THREE.MathUtils.lerp(a.lookAt[2], b.lookAt[2], frac),
-      );
+    if (camera instanceof THREE.PerspectiveCamera) {
+      const targetFov = (isMobile ? 42 : 38) + portraitBoost * 24;
+      if (Math.abs(camera.fov - targetFov) > 0.05) {
+        camera.fov = targetFov;
+        camera.updateProjectionMatrix();
+      }
     }
 
-    const damp = 1 - Math.exp(-Math.min(delta, 0.05) * 4.2);
-    camera.position.lerp(targetPos, damp);
-    currentLook.lerp(targetLook, damp);
+    const distanceMultiplier = 1 + portraitBoost * 0.45;
+
+    if (mode === 'waiting' || !scrollRef) {
+      targetPos.set(0, 2.85, 10.4 + (isMobile ? 1.25 : 0));
+      targetLook.set(0, 1.05, -0.5);
+    } else {
+      const p = scrollRef.current.smoothedProgress;
+      posCurve.getPoint(p, targetPos);
+      lookCurve.getPoint(p, targetLook);
+
+      // Blend camera gaze briefly toward the arriving sleigh, then the dropping gift
+      const sleighState = computeSleighProgressU(p);
+      const followSleighWeight =
+        smoothstep01(rangeProgress(p, 0.24, 0.14)) *
+        (1 - smoothstep01(rangeProgress(p, 0.48, 0.1)));
+      if (sleighState.visible && followSleighWeight > 0.001) {
+        sleighCurve.getPoint(sleighState.u, sleighTarget);
+        targetLook.lerp(sleighTarget, followSleighWeight * 0.68);
+      }
+
+      const giftState = computeGiftTimelineState(p);
+      const followGiftWeight =
+        smoothstep01(rangeProgress(p, 0.54, 0.08)) *
+        (1 - smoothstep01(rangeProgress(p, 0.72, 0.14)));
+      if (giftState.visible && followGiftWeight > 0.001) {
+        giftTarget.set(giftState.position[0], giftState.position[1], giftState.position[2]);
+        targetLook.lerp(giftTarget, followGiftWeight * 0.85);
+      } else if (p >= 0.72) {
+        targetLook.lerp(HERO_DOORSTEP_POS, 0.28);
+      }
+
+      targetPos.multiplyScalar(distanceMultiplier);
+
+      const pointer = pointerRef?.current;
+      const parallaxActive =
+        variant === 'immersive' && !isMobile && !reducedMotion && Boolean(pointer?.active);
+      if (parallaxActive && pointer) {
+        const scrollWeight = scrollRef.current.isScrolling ? 0.35 : 1;
+        targetPos.x += pointer.x * 0.55 * scrollWeight;
+        targetPos.y -= pointer.y * 0.28 * scrollWeight;
+      }
+    }
+
+    if (reducedMotion) {
+      camera.position.copy(targetPos);
+      currentLook.copy(targetLook);
+    } else {
+      const damp = 1 - Math.exp(-Math.min(delta, 0.05) * 5.2);
+      camera.position.lerp(targetPos, damp);
+      currentLook.lerp(targetLook, damp);
+    }
     camera.lookAt(currentLook);
   });
 
