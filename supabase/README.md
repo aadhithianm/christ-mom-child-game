@@ -2,11 +2,11 @@
 
 This directory contains PostgreSQL migrations, RLS policies, atomic RPCs, and Edge Functions for Christmas Child.
 
-## 1. Apply the database migration
+## 1. Apply the database migrations
 
-Apply `supabase/migrations/202612120001_phase04_registration_schema.sql` using either:
+Apply all SQL migrations in chronological order using either:
 
-- **Supabase Dashboard:** SQL Editor -> paste and run the migration file; or
+- **Supabase Dashboard:** SQL Editor -> run `supabase/migrations/202612120001_phase04_registration_schema.sql`, then `supabase/migrations/202612120002_phase05_student_profile_rpc.sql`; or
 - **Supabase CLI:** `supabase db push` after linking your project.
 
 This creates:
