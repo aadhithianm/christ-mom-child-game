@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LandingPage } from '../../pages/LandingPage';
@@ -69,5 +70,29 @@ describe('Landing Page Three-Layer Upgrade (Prompts 01 & 02)', () => {
       fireEvent.click(surface, { clientX: 60, clientY: 80 });
     }
     expect(container.querySelectorAll('.cc-spark-burst')).toHaveLength(0);
+  });
+
+  it('supports accessible village play controls across lantern, tree chime, and sleigh wave', async () => {
+    const user = userEvent.setup();
+    mockReducedMotion(false);
+
+    const { container } = render(
+      <MemoryRouter initialEntries={['/']}>
+        <LandingPage />
+      </MemoryRouter>,
+    );
+
+    expect(container.querySelector('.cc-world-immersive-backdrop')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Light lantern' }));
+    expect(screen.getByText(/west pathway lantern warmed/i)).toBeInTheDocument();
+    expect(screen.getByText(/1\/2 lanterns lit · 0 tree chimes/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Chime tree' }));
+    expect(screen.getByText(/golden ornaments chimed/i)).toBeInTheDocument();
+    expect(screen.getByText(/1\/2 lanterns lit · 1 tree chimes/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Wave to Santa' }));
+    expect(screen.getByText(/santa waved back from the sleigh/i)).toBeInTheDocument();
   });
 });

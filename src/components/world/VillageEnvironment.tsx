@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useOptionalGlbScene } from './glbAssets';
 import type { WorldSceneMode } from './VillageStaticFallback';
@@ -8,6 +8,10 @@ interface VillageEnvironmentProps {
   mode: WorldSceneMode;
   isMobile: boolean;
   isPaused: boolean;
+  warmedLanterns?: readonly string[];
+  treeChimeCount?: number;
+  onToggleLantern?: (lanternId: string) => void;
+  onTreeChime?: () => void;
 }
 
 interface TreePlacement {
@@ -47,7 +51,6 @@ const MOBILE_TREES: readonly TreePlacement[] = DESKTOP_TREES.slice(0, 7);
 function createSnowParticles(count: number): SnowParticle[] {
   const particles: SnowParticle[] = [];
   for (let index = 0; index < count; index += 1) {
-    // Deterministic pseudo-random distribution so renders remain pure
     const seedA = Math.sin(index * 12.9898) * 43758.5453;
     const seedB = Math.sin((index + 17) * 78.233) * 24634.6345;
     const seedC = Math.sin((index + 43) * 39.425) * 19283.7192;
@@ -67,6 +70,23 @@ function createSnowParticles(count: number): SnowParticle[] {
   return particles;
 }
 
+function GlbPineAccent({
+  position,
+  scale,
+  template,
+}: {
+  position: [number, number, number];
+  scale: number;
+  template: THREE.Group;
+}) {
+  const cloned = useMemo(() => template.clone(true), [template]);
+  return (
+    <group position={position} scale={[scale, scale, scale]}>
+      <primitive object={cloned} />
+    </group>
+  );
+}
+
 function Cottage({
   position,
   rotationY = 0,
@@ -82,7 +102,7 @@ function Cottage({
 
   if (cloned) {
     return (
-      <group position={position} rotation={[0, rotationY, 0]} scale={[0.72, 0.72, 0.72]}>
+      <group position={position} rotation={[0, rotationY, 0]} scale={[0.78, 0.78, 0.78]}>
         <primitive object={cloned} />
       </group>
     );
@@ -90,27 +110,22 @@ function Cottage({
 
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
-      {/* Walls */}
       <mesh position={[0, 0.55, 0]}>
         <boxGeometry args={[1.6, 1.1, 1.3]} />
         <meshStandardMaterial color="#184234" roughness={0.85} />
       </mesh>
-      {/* Pitched roof */}
       <mesh position={[0, 1.45, 0]} rotation={[0, Math.PI / 4, 0]}>
         <coneGeometry args={[1.28, 0.85, 4]} />
         <meshStandardMaterial color={roofColor} roughness={0.75} />
       </mesh>
-      {/* Snow cap */}
       <mesh position={[0, 1.52, 0]} rotation={[0, Math.PI / 4, 0]}>
         <coneGeometry args={[1.18, 0.78, 4]} />
         <meshStandardMaterial color="#f8f2e7" roughness={0.92} />
       </mesh>
-      {/* Chimney */}
       <mesh position={[0.42, 1.58, -0.25]}>
         <boxGeometry args={[0.22, 0.5, 0.22]} />
         <meshStandardMaterial color="#4b2e26" roughness={0.9} />
       </mesh>
-      {/* Warm illuminated windows */}
       <mesh position={[-0.38, 0.62, 0.66]}>
         <planeGeometry args={[0.32, 0.34]} />
         <meshStandardMaterial color="#f8f2e7" emissive="#d6ad60" emissiveIntensity={1.2} />
@@ -119,7 +134,6 @@ function Cottage({
         <planeGeometry args={[0.32, 0.34]} />
         <meshStandardMaterial color="#f8f2e7" emissive="#d6ad60" emissiveIntensity={1.2} />
       </mesh>
-      {/* Door */}
       <mesh position={[0, 0.34, 0.66]}>
         <planeGeometry args={[0.28, 0.62]} />
         <meshStandardMaterial color="#6b1b29" roughness={0.7} />
@@ -128,16 +142,56 @@ function Cottage({
   );
 }
 
-function LanternPost({ position }: { position: [number, number, number] }) {
+function LanternPost({
+  id,
+  position,
+  warmed = false,
+  interactive = false,
+  onToggle,
+}: {
+  id?: string;
+  position: [number, number, number];
+  warmed?: boolean;
+  interactive?: boolean;
+  onToggle?: (lanternId: string) => void;
+}) {
+  const [hovered, setHovered] = useState(false);
+
   return (
-    <group position={position}>
+    <group
+      onClick={(e) => {
+        if (interactive && id && onToggle) {
+          e.stopPropagation();
+          onToggle(id);
+        }
+      }}
+      onPointerOut={() => {
+        if (interactive) {
+          setHovered(false);
+          document.body.style.cursor = 'auto';
+        }
+      }}
+      onPointerOver={(e) => {
+        if (interactive) {
+          e.stopPropagation();
+          setHovered(true);
+          document.body.style.cursor = 'pointer';
+        }
+      }}
+      position={position}
+      scale={hovered ? 1.08 : 1}
+    >
       <mesh position={[0, 0.55, 0]}>
         <cylinderGeometry args={[0.03, 0.04, 1.1, 8]} />
         <meshStandardMaterial color="#2a241d" metalness={0.3} roughness={0.6} />
       </mesh>
       <mesh position={[0, 1.15, 0]}>
         <boxGeometry args={[0.16, 0.2, 0.16]} />
-        <meshStandardMaterial color="#f8f2e7" emissive="#d6ad60" emissiveIntensity={1.5} />
+        <meshStandardMaterial
+          color="#f8f2e7"
+          emissive={warmed ? '#f3ca78' : '#d6ad60'}
+          emissiveIntensity={warmed ? 2.5 : hovered ? 1.9 : 1.45}
+        />
       </mesh>
       <mesh position={[0, 1.29, 0]} rotation={[0, Math.PI / 4, 0]}>
         <coneGeometry args={[0.14, 0.1, 4]} />
@@ -150,43 +204,94 @@ function LanternPost({ position }: { position: [number, number, number] }) {
 function CentralTree({
   position,
   pineTemplate,
+  chimeCount = 0,
+  onChime,
 }: {
   position: [number, number, number];
   pineTemplate: THREE.Group | null;
+  chimeCount?: number;
+  onChime?: () => void;
 }) {
+  const treeRef = useRef<THREE.Group>(null);
+  const chimeStartRef = useRef(0);
+  const lastCountRef = useRef(chimeCount);
+  const [hovered, setHovered] = useState(false);
   const cloned = useMemo(() => (pineTemplate ? pineTemplate.clone(true) : null), [pineTemplate]);
 
-  if (cloned) {
-    return (
-      <group position={position} scale={[1.15, 1.15, 1.15]}>
-        <primitive object={cloned} />
-      </group>
-    );
-  }
+  useEffect(() => {
+    if (chimeCount > lastCountRef.current) {
+      lastCountRef.current = chimeCount;
+      chimeStartRef.current = performance.now();
+    }
+  }, [chimeCount]);
+
+  useFrame(() => {
+    const group = treeRef.current;
+    if (!group) {
+      return;
+    }
+    const elapsed = (performance.now() - chimeStartRef.current) / 1000;
+    if (elapsed > 0 && elapsed < 1.2) {
+      const damp = Math.exp(-elapsed * 3.4);
+      group.rotation.z = Math.sin(elapsed * 18) * 0.065 * damp;
+    } else {
+      group.rotation.z = THREE.MathUtils.lerp(group.rotation.z, 0, 0.15);
+    }
+  });
 
   return (
-    <group position={position}>
-      <mesh position={[0, 0.3, 0]}>
-        <cylinderGeometry args={[0.14, 0.18, 0.6, 8]} />
-        <meshStandardMaterial color="#4b2e26" roughness={0.9} />
-      </mesh>
-      <mesh position={[0, 0.95, 0]}>
-        <coneGeometry args={[0.92, 1.1, 9]} />
-        <meshStandardMaterial color="#12372a" roughness={0.85} />
-      </mesh>
-      <mesh position={[0, 1.58, 0]}>
-        <coneGeometry args={[0.7, 0.95, 9]} />
-        <meshStandardMaterial color="#164435" roughness={0.85} />
-      </mesh>
-      <mesh position={[0, 2.15, 0]}>
-        <coneGeometry args={[0.45, 0.8, 9]} />
-        <meshStandardMaterial color="#1b5140" roughness={0.85} />
-      </mesh>
-      {/* Star topper */}
-      <mesh position={[0, 2.66, 0]}>
-        <octahedronGeometry args={[0.14, 0]} />
-        <meshStandardMaterial color="#f8f2e7" emissive="#d6ad60" emissiveIntensity={1.6} />
-      </mesh>
+    <group
+      onClick={(e) => {
+        if (onChime) {
+          e.stopPropagation();
+          onChime();
+        }
+      }}
+      onPointerOut={() => {
+        if (onChime) {
+          setHovered(false);
+          document.body.style.cursor = 'auto';
+        }
+      }}
+      onPointerOver={(e) => {
+        if (onChime) {
+          e.stopPropagation();
+          setHovered(true);
+          document.body.style.cursor = 'pointer';
+        }
+      }}
+      position={position}
+      ref={treeRef}
+      scale={hovered ? 1.03 : 1}
+    >
+      {cloned ? (
+        <group scale={[1.22, 1.22, 1.22]}>
+          <primitive object={cloned} />
+        </group>
+      ) : (
+        <>
+          <mesh position={[0, 0.3, 0]}>
+            <cylinderGeometry args={[0.14, 0.18, 0.6, 8]} />
+            <meshStandardMaterial color="#4b2e26" roughness={0.9} />
+          </mesh>
+          <mesh position={[0, 0.95, 0]}>
+            <coneGeometry args={[0.92, 1.1, 9]} />
+            <meshStandardMaterial color="#12372a" roughness={0.85} />
+          </mesh>
+          <mesh position={[0, 1.58, 0]}>
+            <coneGeometry args={[0.7, 0.95, 9]} />
+            <meshStandardMaterial color="#164435" roughness={0.85} />
+          </mesh>
+          <mesh position={[0, 2.15, 0]}>
+            <coneGeometry args={[0.45, 0.8, 9]} />
+            <meshStandardMaterial color="#1b5140" roughness={0.85} />
+          </mesh>
+          <mesh position={[0, 2.66, 0]}>
+            <octahedronGeometry args={[0.14, 0]} />
+            <meshStandardMaterial color="#f8f2e7" emissive="#d6ad60" emissiveIntensity={1.6} />
+          </mesh>
+        </>
+      )}
     </group>
   );
 }
@@ -240,12 +345,20 @@ function NightStarfield({ count }: { count: number }) {
 
   return (
     <points geometry={starGeometry}>
-      <pointsMaterial color="#f8f2e7" opacity={0.82} size={0.14} sizeAttenuation transparent />
+      <pointsMaterial color="#f8f2e7" opacity={0.84} size={0.14} sizeAttenuation transparent />
     </points>
   );
 }
 
-export function VillageEnvironment({ mode, isMobile, isPaused }: VillageEnvironmentProps) {
+export function VillageEnvironment({
+  mode,
+  isMobile,
+  isPaused,
+  warmedLanterns = [],
+  treeChimeCount = 0,
+  onToggleLantern,
+  onTreeChime,
+}: VillageEnvironmentProps) {
   const cottageTemplate = useOptionalGlbScene('christmas_cottage.glb');
   const pineTemplate = useOptionalGlbScene('snow_covered_pine.glb');
   const treeCanopyRef = useRef<THREE.InstancedMesh>(null);
@@ -253,6 +366,15 @@ export function VillageEnvironment({ mode, isMobile, isPaused }: VillageEnvironm
   const snowRef = useRef<THREE.InstancedMesh>(null);
 
   const trees = isMobile ? MOBILE_TREES : DESKTOP_TREES;
+  const foregroundGlbPines = useMemo(
+    () => (pineTemplate ? trees.slice(0, isMobile ? 3 : 6) : []),
+    [pineTemplate, trees, isMobile],
+  );
+  const instancedBackdropTrees = useMemo(
+    () => (pineTemplate ? trees.slice(isMobile ? 3 : 6) : trees),
+    [pineTemplate, trees, isMobile],
+  );
+
   const snowCount = isMobile ? 36 : 80;
   const snowParticles = useMemo(() => createSnowParticles(snowCount), [snowCount]);
   const dummy = useMemo(() => new THREE.Object3D(), []);
@@ -264,7 +386,7 @@ export function VillageEnvironment({ mode, isMobile, isPaused }: VillageEnvironm
       return;
     }
 
-    trees.forEach((tree, idx) => {
+    instancedBackdropTrees.forEach((tree, idx) => {
       dummy.position.set(tree.x, 0.25 * tree.scale, tree.z);
       dummy.scale.setScalar(tree.scale);
       dummy.rotation.set(0, idx * 0.6, 0);
@@ -279,7 +401,7 @@ export function VillageEnvironment({ mode, isMobile, isPaused }: VillageEnvironm
 
     trunk.instanceMatrix.needsUpdate = true;
     canopy.instanceMatrix.needsUpdate = true;
-  }, [trees, dummy]);
+  }, [instancedBackdropTrees, dummy]);
 
   useEffect(() => {
     const snow = snowRef.current;
@@ -367,12 +489,29 @@ export function VillageEnvironment({ mode, isMobile, isPaused }: VillageEnvironm
         />
       )}
 
-      {/* Central village Christmas tree */}
-      <CentralTree pineTemplate={pineTemplate} position={[0, 0, -1.45]} />
+      {/* Interactive Central Village Christmas Tree */}
+      <CentralTree
+        chimeCount={treeChimeCount}
+        onChime={onTreeChime}
+        pineTemplate={pineTemplate}
+        position={[0, 0, -1.45]}
+      />
 
-      {/* Pathway lanterns */}
-      <LanternPost position={[-1.45, 0, 1.3]} />
-      <LanternPost position={[1.45, 0, 1.3]} />
+      {/* Interactive Pathway Lanterns */}
+      <LanternPost
+        id="west"
+        interactive={Boolean(onToggleLantern)}
+        onToggle={onToggleLantern}
+        position={[-1.45, 0, 1.3]}
+        warmed={warmedLanterns.includes('west')}
+      />
+      <LanternPost
+        id="east"
+        interactive={Boolean(onToggleLantern)}
+        onToggle={onToggleLantern}
+        position={[1.45, 0, 1.3]}
+        warmed={warmedLanterns.includes('east')}
+      />
       {!isMobile && (
         <>
           <LanternPost position={[-3.3, 0, 0.35]} />
@@ -380,15 +519,37 @@ export function VillageEnvironment({ mode, isMobile, isPaused }: VillageEnvironm
         </>
       )}
 
-      {/* Instanced pine trees */}
-      <instancedMesh args={[undefined, undefined, trees.length]} ref={treeTrunkRef}>
-        <cylinderGeometry args={[0.08, 0.11, 0.5, 6]} />
-        <meshStandardMaterial color="#4b2e26" roughness={0.9} />
-      </instancedMesh>
-      <instancedMesh args={[undefined, undefined, trees.length]} ref={treeCanopyRef}>
-        <coneGeometry args={[0.56, 1.45, 7]} />
-        <meshStandardMaterial color="#12372a" roughness={0.88} />
-      </instancedMesh>
+      {/* Cloned GLB pines for midground detail when loaded */}
+      {pineTemplate
+        ? foregroundGlbPines.map((tree) => (
+            <GlbPineAccent
+              key={`${String(tree.x)}-${String(tree.z)}`}
+              position={[tree.x, 0, tree.z]}
+              scale={tree.scale * 0.72}
+              template={pineTemplate}
+            />
+          ))
+        : null}
+
+      {/* Instanced procedural pine backdrop */}
+      {instancedBackdropTrees.length > 0 ? (
+        <>
+          <instancedMesh
+            args={[undefined, undefined, instancedBackdropTrees.length]}
+            ref={treeTrunkRef}
+          >
+            <cylinderGeometry args={[0.08, 0.11, 0.5, 6]} />
+            <meshStandardMaterial color="#4b2e26" roughness={0.9} />
+          </instancedMesh>
+          <instancedMesh
+            args={[undefined, undefined, instancedBackdropTrees.length]}
+            ref={treeCanopyRef}
+          >
+            <coneGeometry args={[0.56, 1.45, 7]} />
+            <meshStandardMaterial color="#12372a" roughness={0.88} />
+          </instancedMesh>
+        </>
+      ) : null}
 
       {/* Instanced snowfall */}
       <instancedMesh args={[undefined, undefined, snowCount]} ref={snowRef}>

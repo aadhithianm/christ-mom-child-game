@@ -15,6 +15,7 @@ const LazyVillageCanvas = lazy(() => import('./VillageCanvas'));
 
 export interface ChristmasWorldSceneProps {
   mode: WorldSceneMode;
+  variant?: 'compact' | 'immersive';
   message: string;
   eyebrow?: string;
   className?: string;
@@ -44,6 +45,7 @@ function EnvelopeSealIcon() {
 
 export function ChristmasWorldScene({
   mode,
+  variant = 'compact',
   message,
   eyebrow = 'Santa’s Sleigh Dispatch',
   className,
@@ -62,7 +64,7 @@ export function ChristmasWorldScene({
   const [dismissedMessage, setDismissedMessage] = useState(false);
 
   const isStaticMode = reducedMotion || !webglSupported || preferStatic;
-  const isPaused = isStaticMode || !isTabVisible || !isInView;
+  const isPaused = isStaticMode || !isTabVisible || (variant === 'compact' && !isInView);
   const effectsEnabled = interaction ? interaction.effectsEnabled : true;
 
   useEffect(() => {
@@ -87,7 +89,10 @@ export function ChristmasWorldScene({
   };
 
   const staticFallback = <VillageStaticFallback mode={mode} />;
-  const stageClasses = ['cc-world-stage', mode === 'waiting' ? 'cc-world-stage--waiting' : '']
+  const stageClasses = [
+    variant === 'immersive' ? 'cc-world-immersive-stage' : 'cc-world-stage',
+    mode === 'waiting' && variant === 'compact' ? 'cc-world-stage--waiting' : '',
+  ]
     .filter(Boolean)
     .join(' ');
 
@@ -103,47 +108,57 @@ export function ChristmasWorldScene({
             ? 'Santa’s sleigh delivered your holiday note.'
             : 'Santa’s sleigh is crossing the snowy village.';
 
-  return (
-    <div className={['cc-world-shell', className].filter(Boolean).join(' ')}>
-      <div
-        aria-label={
-          mode === 'waiting'
-            ? 'Christmas village square and distant sleigh scene'
-            : 'Snowy Christmas village and Santa sleigh arrival'
-        }
-        className={stageClasses}
-        ref={stageRef}
-        role="region"
-      >
-        {isStaticMode ? (
-          staticFallback
-        ) : (
-          <Suspense
-            fallback={
-              <>
-                {staticFallback}
-                <div aria-live="polite" className="cc-world-loading-pill">
-                  <span aria-hidden="true" className="cc-world-loading-dot" />
-                  <span>Preparing winter village…</span>
-                </div>
-              </>
-            }
-          >
-            <LazyVillageCanvas
-              effectsEnabled={effectsEnabled}
-              fallback={staticFallback}
-              isMobile={isMobile}
-              isPaused={isPaused}
-              mode={mode}
-              onEnvelopeDelivered={handleEnvelopeDelivered}
-              pointerRef={interaction?.pointerRef}
-              replayKey={replayKey}
-              scrollRef={interaction?.scrollRef}
-            />
-          </Suspense>
-        )}
-      </div>
+  const stageElement = (
+    <div
+      aria-label={
+        mode === 'waiting'
+          ? 'Christmas village square and distant sleigh scene'
+          : 'Snowy Christmas village and Santa sleigh arrival'
+      }
+      className={stageClasses}
+      ref={stageRef}
+      role="region"
+    >
+      {isStaticMode ? (
+        staticFallback
+      ) : (
+        <Suspense
+          fallback={
+            <>
+              {staticFallback}
+              <div aria-live="polite" className="cc-world-loading-pill">
+                <span aria-hidden="true" className="cc-world-loading-dot" />
+                <span>Preparing winter village…</span>
+              </div>
+            </>
+          }
+        >
+          <LazyVillageCanvas
+            effectsEnabled={effectsEnabled}
+            fallback={staticFallback}
+            isMobile={isMobile}
+            isPaused={isPaused}
+            mode={mode}
+            onEnvelopeDelivered={handleEnvelopeDelivered}
+            onToggleLantern={interaction?.toggleLantern}
+            onTreeChime={interaction?.triggerTreeChime}
+            onWaveTriggered={interaction?.requestSleighWave}
+            pointerRef={interaction?.pointerRef}
+            replayKey={replayKey}
+            scrollRef={interaction?.scrollRef}
+            treeChimeCount={interaction?.treeChimeCount}
+            variant={variant}
+            warmedLanterns={interaction?.warmedLanterns}
+            waveTriggerToken={interaction?.sleighWaveToken}
+          />
+        </Suspense>
+      )}
+      {variant === 'immersive' ? <div aria-hidden="true" className="cc-world-scrim" /> : null}
+    </div>
+  );
 
+  const controlsAndDispatch = (
+    <>
       <div className="cc-world-controls">
         <p className="cc-world-caption">{statusText}</p>
         <div className="cc-world-actions">
@@ -200,6 +215,24 @@ export function ChristmasWorldScene({
           </div>
         </aside>
       ) : null}
+    </>
+  );
+
+  if (variant === 'immersive') {
+    return (
+      <>
+        <div className={['cc-world-immersive-backdrop', className].filter(Boolean).join(' ')}>
+          {stageElement}
+        </div>
+        <div className="cc-world-shell cc-world-shell--hud">{controlsAndDispatch}</div>
+      </>
+    );
+  }
+
+  return (
+    <div className={['cc-world-shell', className].filter(Boolean).join(' ')}>
+      {stageElement}
+      {controlsAndDispatch}
     </div>
   );
 }

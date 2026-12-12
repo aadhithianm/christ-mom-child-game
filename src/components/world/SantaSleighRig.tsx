@@ -14,6 +14,8 @@ interface SantaSleighRigProps {
   effectsEnabled?: boolean;
   pointerRef?: RefObject<PointerTarget>;
   scrollRef?: RefObject<ScrollChoreographyState>;
+  waveTriggerToken?: number;
+  onWaveTriggered?: () => void;
   onEnvelopeDelivered?: () => void;
 }
 
@@ -88,6 +90,8 @@ export function SantaSleighRig({
   effectsEnabled = true,
   pointerRef,
   scrollRef,
+  waveTriggerToken = 0,
+  onWaveTriggered,
   onEnvelopeDelivered,
 }: SantaSleighRigProps) {
   const sleighTemplate = useOptionalGlbScene('santa_sleigh.glb');
@@ -254,6 +258,14 @@ export function SantaSleighRig({
     timelineRef.current?.paused(isPaused);
   }, [isPaused]);
 
+  const lastWaveTokenRef = useRef(waveTriggerToken);
+  useEffect(() => {
+    if (waveTriggerToken > lastWaveTokenRef.current) {
+      lastWaveTokenRef.current = waveTriggerToken;
+      pointerDampRef.current.proximityWaveUntilMs = performance.now() + 1350;
+    }
+  }, [waveTriggerToken]);
+
   useFrame((rootState, delta) => {
     const sleigh = sleighGroupRef.current;
     const state = flightStateRef.current;
@@ -288,22 +300,22 @@ export function SantaSleighRig({
       const scrollFactor = scrollRef?.current.isScrolling ? 0.35 : 1.0;
       const desiredOffsetX =
         pointerFresh && pointer
-          ? THREE.MathUtils.clamp(pointer.x * 1.45 * scrollFactor, -1.6, 1.6)
+          ? THREE.MathUtils.clamp(pointer.x * 2.25 * scrollFactor, -2.35, 2.35)
           : 0;
       const desiredOffsetY =
         pointerFresh && pointer
-          ? THREE.MathUtils.clamp(pointer.y * 0.65 * scrollFactor, -0.7, 0.7)
+          ? THREE.MathUtils.clamp(pointer.y * 1.05 * scrollFactor, -1.1, 1.1)
           : 0;
       const desiredBankZ =
         pointerFresh && pointer
-          ? THREE.MathUtils.clamp(-pointer.x * 0.18 * scrollFactor, -0.22, 0.22)
+          ? THREE.MathUtils.clamp(-pointer.x * 0.24 * scrollFactor, -0.28, 0.28)
           : 0;
       const desiredYawY =
         pointerFresh && pointer
-          ? THREE.MathUtils.clamp(pointer.x * 0.22 * scrollFactor, -0.25, 0.25)
+          ? THREE.MathUtils.clamp(pointer.x * 0.28 * scrollFactor, -0.32, 0.32)
           : 0;
 
-      const damp = 1 - Math.exp(-clampedDelta * 4.5);
+      const damp = 1 - Math.exp(-clampedDelta * 5.8);
       dampState.offsetX = THREE.MathUtils.lerp(dampState.offsetX, desiredOffsetX, damp);
       dampState.offsetY = THREE.MathUtils.lerp(dampState.offsetY, desiredOffsetY, damp);
       dampState.bankZ = THREE.MathUtils.lerp(dampState.bankZ, desiredBankZ, damp);
@@ -395,7 +407,26 @@ export function SantaSleighRig({
 
   return (
     <>
-      <group ref={sleighGroupRef}>
+      <group
+        onClick={(e) => {
+          if (mode === 'landing' && onWaveTriggered) {
+            e.stopPropagation();
+            onWaveTriggered();
+          }
+        }}
+        onPointerOut={() => {
+          if (mode === 'landing' && onWaveTriggered) {
+            document.body.style.cursor = 'auto';
+          }
+        }}
+        onPointerOver={(e) => {
+          if (mode === 'landing' && onWaveTriggered) {
+            e.stopPropagation();
+            document.body.style.cursor = 'pointer';
+          }
+        }}
+        ref={sleighGroupRef}
+      >
         {sleighModel ? (
           <group position={[-0.15, 0.05, 0]} rotation={[0, Math.PI / 2, 0]} scale={[0.7, 0.7, 0.7]}>
             <primitive object={sleighModel} />
