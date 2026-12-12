@@ -1,0 +1,40 @@
+{
+  "pack": "Christmas Child Cinematic Starter GLB Pack",
+  "version": "1.0.0",
+  "format": "glTF Binary (.glb)",
+  "units": "meters (approximate)",
+  "assets": [
+    {
+      "file": "santa_sleigh.glb",
+      "description": "Ornate walnut and cranberry sleigh with antique-gold runners, seat, decorative rivets and gift sack.",
+      "bytes": 56704
+    },
+    {
+      "file": "santa_claus.glb",
+      "description": "Stylized cinematic Santa character with separate named body, head, beard, hat, arms, cuffs, hands and boots. Not rigged.",
+      "bytes": 52376
+    },
+    {
+      "file": "reindeer.glb",
+      "description": "Chestnut reindeer with branching antlers, four separate leg meshes, hooves and gold harness. Not rigged; suitable for later rigging.",
+      "bytes": 59356
+    },
+    {
+      "file": "christmas_cottage.glb",
+      "description": "Snow-roofed timber-and-stone cottage with warm windows, door, chimney, foundation and lantern.",
+      "bytes": 19484
+    },
+    {
+      "file": "snow_covered_pine.glb",
+      "description": "Layered evergreen tree with snow caps, trunk, gold ornaments and star topper.",
+      "bytes": 37492
+    }
+  ],
+  "limitations": [
+    "Procedurally assembled starter geometry, not photorealistic sculpted assets.",
+    "Santa and reindeer are not rigged and include no animation clips.",
+    "Materials use PBR base colors and metallic/roughness values; no authored texture maps are included.",
+    "Review scale and orientation in the target scene before production use."
+  ],
+  "license": "Original procedural geometry generated for this project; no third-party models or textures included."
+}

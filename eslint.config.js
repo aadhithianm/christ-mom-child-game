@@ -11,6 +11,8 @@ export default tseslint.config(
       'dist',
       'coverage',
       'node_modules',
+      '.vite',
+      'public',
       'supabase/functions/*/index.ts',
       'supabase/functions/_shared/cors.ts',
     ],

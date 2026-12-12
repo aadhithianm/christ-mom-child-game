@@ -80,6 +80,32 @@ describe('Phase 06 admin authorization and operational views', () => {
     });
   });
 
+  it('supports administrator username and password sign-in via server-checked auth', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(supabaseClientModule, 'isSupabaseConfigured').mockReturnValue(true);
+    const pwdSpy = vi
+      .spyOn(adminApi, 'signInAdminWithPassword')
+      .mockResolvedValue({ ok: true, message: 'Administrator session verified.' });
+
+    expect(adminApi.resolveAdminLoginEmail('iamsanta')).toBe('iamsanta@admin.christmaschild.local');
+
+    renderAdminRoute(<AdminOverviewPage />, '/admin', {
+      status: 'unauthenticated',
+      session: null,
+      profile: null,
+      refreshProfile: () => Promise.resolve(null),
+      signOut: () => Promise.resolve(),
+    });
+
+    await user.type(screen.getByLabelText(/administrator username or email/i), 'iamsanta');
+    await user.type(screen.getByLabelText(/administrator password/i), 'test-coordinator-secret');
+    await user.click(screen.getByRole('button', { name: 'Sign in with password' }));
+
+    await waitFor(() => {
+      expect(pwdSpy).toHaveBeenCalledWith('iamsanta', 'test-coordinator-secret');
+    });
+  });
+
   it('renders live admin overview counts without assignment mappings', async () => {
     vi.spyOn(supabaseClientModule, 'isSupabaseConfigured').mockReturnValue(true);
     vi.spyOn(adminApi, 'checkIsCurrentUserAdmin').mockResolvedValue(true);

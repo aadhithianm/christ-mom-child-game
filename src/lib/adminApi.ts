@@ -76,6 +76,64 @@ export async function checkIsCurrentUserAdmin(): Promise<boolean> {
   return !rpcResult.error && rpcResult.data === true;
 }
 
+const DEFAULT_ADMIN_LOGIN_DOMAIN = 'admin.christmaschild.local';
+
+/**
+ * Resolves a coordinator username (e.g. "iamsanta") or full email into the
+ * configured Supabase Auth email without embedding credentials in client code.
+ */
+export function resolveAdminLoginEmail(rawIdentifier: string): string {
+  const cleaned = rawIdentifier.trim().toLowerCase();
+  if (!cleaned) {
+    return '';
+  }
+  if (cleaned.includes('@')) {
+    return normalizeEmail(cleaned);
+  }
+  const configuredDomain = import.meta.env.VITE_ADMIN_LOGIN_DOMAIN?.trim().toLowerCase();
+  const domain =
+    configuredDomain && configuredDomain.length > 0 ? configuredDomain : DEFAULT_ADMIN_LOGIN_DOMAIN;
+  return `${cleaned}@${domain}`;
+}
+
+export async function signInAdminWithPassword(
+  rawIdentifier: string,
+  password: string,
+): Promise<{ ok: boolean; message: string }> {
+  const client = getSupabaseClient();
+  if (!client) {
+    return { ok: false, message: 'Authentication service is not configured.' };
+  }
+
+  const email = resolveAdminLoginEmail(rawIdentifier);
+  if (!email || !password) {
+    return { ok: false, message: 'Enter both administrator username or email and password.' };
+  }
+
+  const { error } = await client.auth.signInWithPassword({
+    email,
+    password,
+  });
+
+  if (error) {
+    return {
+      ok: false,
+      message: 'Invalid administrator credentials or insufficient permissions.',
+    };
+  }
+
+  const isAdmin = await checkIsCurrentUserAdmin();
+  if (!isAdmin) {
+    await client.auth.signOut();
+    return {
+      ok: false,
+      message: 'Invalid administrator credentials or insufficient permissions.',
+    };
+  }
+
+  return { ok: true, message: 'Administrator session verified.' };
+}
+
 export async function sendAdminSignInLink(
   rawEmail: string,
 ): Promise<{ ok: boolean; message: string }> {

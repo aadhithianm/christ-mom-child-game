@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { useOptionalGlbScene } from './glbAssets';
 import type { WorldSceneMode } from './VillageStaticFallback';
 
 interface VillageEnvironmentProps {
@@ -70,11 +71,23 @@ function Cottage({
   position,
   rotationY = 0,
   roofColor = '#8d2638',
+  glbTemplate,
 }: {
   position: [number, number, number];
   rotationY?: number;
   roofColor?: string;
+  glbTemplate: THREE.Group | null;
 }) {
+  const cloned = useMemo(() => (glbTemplate ? glbTemplate.clone(true) : null), [glbTemplate]);
+
+  if (cloned) {
+    return (
+      <group position={position} rotation={[0, rotationY, 0]} scale={[0.72, 0.72, 0.72]}>
+        <primitive object={cloned} />
+      </group>
+    );
+  }
+
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
       {/* Walls */}
@@ -134,7 +147,23 @@ function LanternPost({ position }: { position: [number, number, number] }) {
   );
 }
 
-function CentralTree({ position }: { position: [number, number, number] }) {
+function CentralTree({
+  position,
+  pineTemplate,
+}: {
+  position: [number, number, number];
+  pineTemplate: THREE.Group | null;
+}) {
+  const cloned = useMemo(() => (pineTemplate ? pineTemplate.clone(true) : null), [pineTemplate]);
+
+  if (cloned) {
+    return (
+      <group position={position} scale={[1.15, 1.15, 1.15]}>
+        <primitive object={cloned} />
+      </group>
+    );
+  }
+
   return (
     <group position={position}>
       <mesh position={[0, 0.3, 0]}>
@@ -217,6 +246,8 @@ function NightStarfield({ count }: { count: number }) {
 }
 
 export function VillageEnvironment({ mode, isMobile, isPaused }: VillageEnvironmentProps) {
+  const cottageTemplate = useOptionalGlbScene('christmas_cottage.glb');
+  const pineTemplate = useOptionalGlbScene('snow_covered_pine.glb');
   const treeCanopyRef = useRef<THREE.InstancedMesh>(null);
   const treeTrunkRef = useRef<THREE.InstancedMesh>(null);
   const snowRef = useRef<THREE.InstancedMesh>(null);
@@ -324,15 +355,20 @@ export function VillageEnvironment({ mode, isMobile, isPaused }: VillageEnvironm
       </mesh>
 
       {/* Cottages */}
-      <Cottage position={[-2.4, 0, -1.3]} rotationY={0.28} />
+      <Cottage glbTemplate={cottageTemplate} position={[-2.4, 0, -1.3]} rotationY={0.28} />
       {mode === 'waiting' ? (
         <VillageClockTower position={[2.25, 0, -1.7]} />
       ) : (
-        <Cottage position={[2.35, 0, -1.55]} roofColor="#1f4e3d" rotationY={-0.32} />
+        <Cottage
+          glbTemplate={cottageTemplate}
+          position={[2.35, 0, -1.55]}
+          roofColor="#1f4e3d"
+          rotationY={-0.32}
+        />
       )}
 
       {/* Central village Christmas tree */}
-      <CentralTree position={[0, 0, -1.45]} />
+      <CentralTree pineTemplate={pineTemplate} position={[0, 0, -1.45]} />
 
       {/* Pathway lanterns */}
       <LanternPost position={[-1.45, 0, 1.3]} />

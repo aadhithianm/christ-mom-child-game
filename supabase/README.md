@@ -47,13 +47,15 @@ Deploy the Edge Functions:
 
 Set `REVEAL_SCHEDULER_SECRET` in Supabase Edge Function secrets for scheduled automatic reveal invocation (e.g., via Supabase Cron / `pg_cron` calling `activate-reveal` with `{"mode":"scheduler"}` and header `x-scheduler-secret`).
 
-To grant an administrator account access, insert their `auth.users.id` into `public.admin_roles` from the Supabase SQL Editor:
+To grant an administrator account access:
+1. For password login (e.g. username `iamsanta`), create an Auth user in **Supabase Dashboard -> Authentication -> Users -> Add user** with email `iamsanta@admin.christmaschild.local` (or set custom `VITE_ADMIN_LOGIN_DOMAIN` in build vars) and set their password directly inside Supabase Auth (never commit passwords in source files).
+2. Insert their `auth.users.id` into `public.admin_roles` from the Supabase SQL Editor:
 
 ```sql
 INSERT INTO public.admin_roles (user_id, role)
 SELECT id, 'event_admin'
 FROM auth.users
-WHERE lower(email) = 'coordinator@example.edu'
+WHERE lower(email) IN ('iamsanta@admin.christmaschild.local', 'coordinator@example.edu')
 ON CONFLICT (user_id) DO NOTHING;
 ```
 

@@ -441,7 +441,105 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cc-nav-link {
+  .cc-nav-link,
+  .cc-mobile-nav-link {
     transition: none;
+  }
+}
+
+/* Mobile bottom navigation (Prompt 03) */
+
+.cc-mobile-nav {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: var(--z-sticky, 40);
+  border-top: 1px solid rgba(214, 173, 96, 0.3);
+  background-color: var(--color-forest, #12372a);
+  box-shadow: 0 -4px 18px rgba(4, 18, 14, 0.45);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.cc-mobile-nav-list {
+  margin: 0;
+  padding: 0.25rem 0.5rem;
+  list-style: none;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+}
+
+.cc-mobile-nav-item {
+  min-width: 0;
+}
+
+.cc-mobile-nav-link {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.25rem;
+  border-radius: var(--radius-sm, 0.25rem);
+  color: var(--color-muted-sage, #9da99f);
+  font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    color 140ms ease,
+    background-color 140ms ease;
+}
+
+.cc-mobile-nav-link:hover,
+.cc-mobile-nav-link:focus-visible {
+  color: var(--color-ivory, #f8f2e7);
+}
+
+.cc-mobile-nav-link:focus-visible {
+  outline: var(--focus-ring, 2px solid var(--color-gold, #d6ad60));
+  outline-offset: -2px;
+}
+
+.cc-mobile-nav-link--active,
+.cc-mobile-nav-link[aria-current='page'] {
+  color: var(--color-ivory, #f8f2e7);
+  font-weight: 700;
+  background-color: rgba(214, 173, 96, 0.12);
+}
+
+.cc-mobile-nav-link--active::before,
+.cc-mobile-nav-link[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 20%;
+  right: 20%;
+  height: 2px;
+  border-radius: 9999px;
+  background-color: var(--color-gold, #d6ad60);
+}
+
+.cc-mobile-nav-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 47.99rem) {
+  .cc-shell--student .cc-shell-footer {
+    padding-bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (min-width: 48rem) {
+  .cc-mobile-nav {
+    display: none;
   }
 }
