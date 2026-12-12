@@ -39,3 +39,4 @@ Thumbs.db
 !.vscode/settings.json
 
 .vite/
+supabase/.temp/
