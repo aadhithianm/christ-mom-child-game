@@ -60,3 +60,8 @@ These decisions are frozen unless the product owner explicitly changes them.
 - **Email delivery:** Uses Supabase Auth built-in / custom SMTP magic-link verification (`Your Christmas journey has begun!` template) triggered only after atomic claim succeeds in `register-student`.
 - **CSV seed privacy & mapping:** Local seed CSVs (`docs/*.csv`, `supabase/seed/*.csv`) are gitignored; `scripts/import-students.mjs` maps `Register Number` -> `reg_no`, `Name` -> `full_name`, derives `is_eligible` from `Notes`, and ignores any CSV `Email` column so students supply their own email.
 - **Event defaults:** Initial `event_settings` row seeds `"Christmas Child 2026"`, `"Asia/Kolkata"`, and `registration_open = true`.
+
+## Phase 05 auth and student dashboard decisions
+
+- **HashRouter callback handling:** Kept `detectSessionInUrl: false` in `supabaseClient.ts` and built `parseAuthCallbackParams` + `AuthCallbackPage` to handle PKCE `?code=...`, `?token_hash=...&type=...`, implicit `#access_token=...`, and `#error_code=otp_expired` cleanly alongside `HashRouter`, scrubbing tokens from `window.history` after verification.
+- **Authoritative student session verification:** Added `get_my_student_profile()` (`SECURITY DEFINER` deriving caller from `auth.uid()`) so private student routes require both an active Supabase Auth session and a verified locked registration row.

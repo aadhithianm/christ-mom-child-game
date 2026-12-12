@@ -1,8 +1,14 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App, AppRoutes } from './App';
+
+vi.mock('./lib/supabaseClient', () => ({
+  isSupabaseConfigured: () => false,
+  getSupabaseClient: () => null,
+  getSupabaseConfig: () => null,
+}));
 
 function renderAtRoute(route: string) {
   return render(

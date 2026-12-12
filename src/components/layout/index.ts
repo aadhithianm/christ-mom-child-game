@@ -12,4 +12,5 @@ export {
   type StudentNavKey,
   type StudentShellProps,
 } from './StudentShell';
+export { StudentAuthGuard, type StudentAuthGuardProps } from './StudentAuthGuard';
 export { AdminShell, type AdminNavKey, type AdminShellProps } from './AdminShell';
