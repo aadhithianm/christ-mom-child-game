@@ -157,11 +157,13 @@
   .cc-world-stage {
     aspect-ratio: 4 / 3;
     min-height: 13rem;
+    max-height: 58svh;
   }
 
   .cc-world-stage--waiting {
     aspect-ratio: 16 / 10;
     min-height: 11.5rem;
+    max-height: 48svh;
   }
 }
 

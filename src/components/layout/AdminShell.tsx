@@ -1,6 +1,5 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { Button } from '../ui';
 import { SantaMessageCard } from './SantaMessageCard';
 import type { SantaMessageInput } from './StudentShell';
 
@@ -30,6 +29,12 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
   { key: 'audit', label: 'Audit', to: '/admin/audit' },
 ];
 
+const MOBILE_PRIMARY_ADMIN_KEYS: ReadonlySet<AdminNavKey> = new Set([
+  'overview',
+  'students',
+  'assignments',
+]);
+
 function AdminSealEmblem() {
   return (
     <svg
@@ -52,38 +57,19 @@ function AdminSealEmblem() {
   );
 }
 
-function MenuToggleIcon({ open }: { open: boolean }) {
-  return open ? (
+function MoreDotsIcon() {
+  return (
     <svg
       aria-hidden="true"
       fill="none"
       focusable="false"
-      height="18"
-      viewBox="0 0 18 18"
-      width="18"
+      height="16"
+      viewBox="0 0 16 16"
+      width="16"
     >
-      <path
-        d="M4.5 4.5L13.5 13.5M13.5 4.5L4.5 13.5"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeWidth="1.5"
-      />
-    </svg>
-  ) : (
-    <svg
-      aria-hidden="true"
-      fill="none"
-      focusable="false"
-      height="18"
-      viewBox="0 0 18 18"
-      width="18"
-    >
-      <path
-        d="M3 5H15M3 9H15M3 13H15"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeWidth="1.5"
-      />
+      <circle cx="3.5" cy="8" fill="currentColor" r="1.25" />
+      <circle cx="8" cy="8" fill="currentColor" r="1.25" />
+      <circle cx="12.5" cy="8" fill="currentColor" r="1.25" />
     </svg>
   );
 }
@@ -103,39 +89,40 @@ function resolveSantaMessage(input?: string | SantaMessageInput): SantaMessageIn
 }
 
 export function AdminShell({ children, santaMessage, activeNav, className }: AdminShellProps) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const navId = useId();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreMenuId = useId();
+  const moreContainerRef = useRef<HTMLLIElement>(null);
   const resolvedSanta = resolveSantaMessage(santaMessage);
 
-  const closeMenu = () => {
-    setMenuOpen(false);
-  };
-
-  const toggleMenu = () => {
-    setMenuOpen((prev) => !prev);
+  const closeMore = () => {
+    setMoreOpen(false);
   };
 
   useEffect(() => {
-    if (!menuOpen) {
+    if (!moreOpen) {
       return;
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setMenuOpen(false);
+        setMoreOpen(false);
+      }
+    };
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (moreContainerRef.current && !moreContainerRef.current.contains(event.target as Node)) {
+        setMoreOpen(false);
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handleOutsideClick);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handleOutsideClick);
     };
-  }, [menuOpen]);
+  }, [moreOpen]);
 
   const shellClasses = ['cc-shell', 'cc-shell--admin', className].filter(Boolean).join(' ');
-  const navClasses = ['cc-nav', 'cc-nav--admin', menuOpen ? 'cc-nav--open' : '']
-    .filter(Boolean)
-    .join(' ');
 
   return (
     <div className={shellClasses}>
@@ -146,59 +133,96 @@ export function AdminShell({ children, santaMessage, activeNav, className }: Adm
       <header className="cc-shell-header cc-shell-header--admin">
         <div className="cc-shell-header-inner cc-shell-header-inner--admin">
           <div className="cc-shell-bar">
-            <Link className="cc-brand-link" onClick={closeMenu} to="/admin">
+            <Link className="cc-brand-link" onClick={closeMore} to="/admin">
               <AdminSealEmblem />
               <span className="cc-brand-wordmark">Christmas Child · Admin</span>
             </Link>
-
-            <Button
-              aria-controls={navId}
-              aria-expanded={menuOpen}
-              aria-label={menuOpen ? 'Close admin navigation menu' : 'Open admin navigation menu'}
-              className="cc-nav-toggle cc-nav-toggle--admin"
-              onClick={toggleMenu}
-              size="sm"
-              type="button"
-              variant="ghost"
-            >
-              <MenuToggleIcon open={menuOpen} />
-              <span>{menuOpen ? 'Close' : 'Menu'}</span>
-            </Button>
           </div>
 
-          <nav aria-label="Admin navigation" className={navClasses} id={navId}>
-            <ul className="cc-nav-list">
-              {ADMIN_NAV_ITEMS.map((item) => (
-                <li className="cc-nav-item" key={item.key}>
-                  {activeNav !== undefined ? (
-                    <Link
-                      aria-current={activeNav === item.key ? 'page' : undefined}
-                      className={
-                        activeNav === item.key ? 'cc-nav-link cc-nav-link--active' : 'cc-nav-link'
-                      }
-                      onClick={closeMenu}
-                      to={item.to}
-                    >
-                      {item.label}
-                    </Link>
-                  ) : (
-                    <NavLink
-                      className={({ isActive }) =>
-                        isActive ? 'cc-nav-link cc-nav-link--active' : 'cc-nav-link'
-                      }
-                      end={item.end}
-                      onClick={closeMenu}
-                      to={item.to}
-                    >
-                      {item.label}
-                    </NavLink>
-                  )}
-                </li>
-              ))}
-              <li className="cc-nav-item cc-nav-item--utility">
-                <Link className="cc-nav-link cc-nav-link--utility" onClick={closeMenu} to="/">
+          <nav aria-label="Admin navigation" className="cc-nav cc-nav--admin">
+            <ul className="cc-nav-list cc-nav-list--admin-bar">
+              {ADMIN_NAV_ITEMS.map((item) => {
+                const isMobilePrimary = MOBILE_PRIMARY_ADMIN_KEYS.has(item.key);
+                return (
+                  <li
+                    className={
+                      isMobilePrimary ? 'cc-nav-item' : 'cc-nav-item cc-nav-item--desktop-only'
+                    }
+                    key={item.key}
+                  >
+                    {activeNav !== undefined ? (
+                      <Link
+                        aria-current={activeNav === item.key ? 'page' : undefined}
+                        className={
+                          activeNav === item.key ? 'cc-nav-link cc-nav-link--active' : 'cc-nav-link'
+                        }
+                        onClick={closeMore}
+                        to={item.to}
+                      >
+                        {item.label}
+                      </Link>
+                    ) : (
+                      <NavLink
+                        className={({ isActive }) =>
+                          isActive ? 'cc-nav-link cc-nav-link--active' : 'cc-nav-link'
+                        }
+                        end={item.end}
+                        onClick={closeMore}
+                        to={item.to}
+                      >
+                        {item.label}
+                      </NavLink>
+                    )}
+                  </li>
+                );
+              })}
+
+              <li className="cc-nav-item cc-nav-item--utility cc-nav-item--desktop-only">
+                <Link className="cc-nav-link cc-nav-link--utility" onClick={closeMore} to="/">
                   Student View
                 </Link>
+              </li>
+
+              {/* Compact More overflow trigger shown only below desktop admin breakpoint */}
+              <li className="cc-nav-item cc-nav-item--mobile-more" ref={moreContainerRef}>
+                <button
+                  aria-controls={moreMenuId}
+                  aria-expanded={moreOpen}
+                  aria-label="More admin options"
+                  className="cc-nav-link cc-nav-more-btn"
+                  onClick={() => {
+                    setMoreOpen((prev) => !prev);
+                  }}
+                  type="button"
+                >
+                  <MoreDotsIcon />
+                  <span>More</span>
+                </button>
+
+                {moreOpen ? (
+                  <div className="cc-more-popover cc-more-popover--down" id={moreMenuId}>
+                    <ul className="cc-more-popover-list">
+                      {ADMIN_NAV_ITEMS.filter(
+                        (item) => !MOBILE_PRIMARY_ADMIN_KEYS.has(item.key),
+                      ).map((item) => (
+                        <li key={item.key}>
+                          <Link className="cc-more-popover-link" onClick={closeMore} to={item.to}>
+                            {item.label}
+                          </Link>
+                        </li>
+                      ))}
+                      <li>
+                        <Link
+                          className="cc-more-popover-link cc-nav-link--utility"
+                          onClick={closeMore}
+                          to="/"
+                        >
+                          Student View
+                        </Link>
+                      </li>
+                    </ul>
+                  </div>
+                ) : null}
               </li>
             </ul>
           </nav>

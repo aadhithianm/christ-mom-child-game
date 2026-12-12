@@ -31,9 +31,12 @@ Located in [`public/model/`](../public/model/ASSET_MANIFEST.json) and loaded laz
 
 Every asset falls back cleanly to lightweight procedural geometry while streaming or if GLB fetch/WebGL is unavailable (e.g., restricted environments or JSDOM tests).
 
-## 4. Mobile Bottom Navigation ([`MobileBottomNav.tsx`](../src/components/layout/MobileBottomNav.tsx))
+## 4. Mobile Bottom Navigation ([`MobileBottomNav.tsx`](../src/components/layout/MobileBottomNav.tsx)) & Overflow Menu
 
 - Rendered inside `StudentShell` below `48rem` (`768px`) only; hidden on desktop (`>= 48rem`) and never rendered on `/admin/*`.
-- Uses existing routes only (`/` Home, `/register` Register, `/register/status` Status, `/dashboard` Dashboard / My Child, `/reveal` Reveal) without inventing new routes or exposing assignment/Mom details.
-- Adapts cleanly to `authStatus` (`loading` -> `Home` & `Dashboard`; `authenticated` -> `Home`, `My Child`, `Reveal`; `unverified`/session registered -> `Home`, `Status`, `Dashboard`; closed registration -> `Home`, `Dashboard`, `Reveal`).
-- Honours `env(safe-area-inset-bottom)`, adds matching footer padding on mobile viewports, hides while virtual-keyboard text inputs/selects hold focus, meets `44x44px` minimum targets, marks active links with `aria-current="page"` + top gold bar, and suppresses transitions under `prefers-reduced-motion`.
+- No mobile hamburger menus on student or admin headers:
+  - Student mobile navigation uses a compact, slim fixed bottom bar with primary destinations (`Home`, `Register`/`Status`/`My Child`, `Dashboard`/`Reveal`) plus a quiet **More** overflow menu button rendered only when additional destinations exist (`Reveal`, `Registration Status`).
+  - Admin mobile navigation (< `64rem`) shows core links inline (`Overview`, `Students`, `Assignments`) with a **More** overflow menu button for `Reveal`, `Notifications`, `Audit`, and `Student View`.
+- Uses existing routes only without inventing new routes or exposing assignment/Mom details.
+- Adapts cleanly to `authStatus` (`loading` suppresses `More` and shows `Home` & `Dashboard`; `authenticated` -> `Home`, `My Child`, `Reveal` + `More`; `unverified`/session registered -> `Home`, `Status`, `Dashboard` + `More`; closed registration -> `Home`, `Dashboard`, `Reveal` + `More`).
+- Honours `env(safe-area-inset-bottom)`, adds matching footer padding on mobile viewports, hides while virtual-keyboard text inputs/selects hold focus, meets `44x44px` minimum targets, marks active links with `aria-current="page"`, and suppresses transitions under `prefers-reduced-motion`.
