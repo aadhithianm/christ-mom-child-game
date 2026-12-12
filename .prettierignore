@@ -1,6 +1,8 @@
 dist/
 coverage/
 node_modules/
+.vite/
+public/
 package-lock.json
 docs/
 AGENTS.md

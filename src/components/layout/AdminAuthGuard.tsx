@@ -1,6 +1,10 @@
 import { useEffect, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { checkIsCurrentUserAdmin, sendAdminSignInLink } from '../../lib/adminApi';
+import {
+  checkIsCurrentUserAdmin,
+  sendAdminSignInLink,
+  signInAdminWithPassword,
+} from '../../lib/adminApi';
 import { useAuth } from '../../lib/authContext';
 import { normalizeEmail } from '../../lib/registrationApi';
 import { isSupabaseConfigured } from '../../lib/supabaseClient';
@@ -15,14 +19,24 @@ type AdminGateState = 'unconfigured' | 'checking' | 'unauthenticated' | 'forbidd
 
 export function AdminAuthGuard({ children, unconfiguredFallback }: AdminAuthGuardProps) {
   const configured = isSupabaseConfigured();
-  const { status, session, signOut } = useAuth();
+  const { status, session, refreshProfile, signOut } = useAuth();
   const [gateState, setGateState] = useState<AdminGateState>(
     configured ? 'checking' : 'unconfigured',
   );
+
+  // Username/password state
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [passwordError, setPasswordError] = useState<string | undefined>(undefined);
+  const [signingIn, setSigningIn] = useState(false);
+
+  // Magic-link state
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState<string | undefined>(undefined);
   const [sending, setSending] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; text: string } | null>(
+    null,
+  );
 
   useEffect(() => {
     if (!configured) {
@@ -124,7 +138,29 @@ export function AdminAuthGuard({ children, unconfiguredFallback }: AdminAuthGuar
     );
   }
 
-  async function handleAdminSignIn(event: SyntheticEvent<HTMLFormElement>) {
+  async function handlePasswordSignIn(event: SyntheticEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmedId = identifier.trim();
+    if (!trimmedId || !password) {
+      setPasswordError('Enter both administrator username or email and password.');
+      return;
+    }
+
+    setPasswordError(undefined);
+    setFeedback(null);
+    setSigningIn(true);
+    const result = await signInAdminWithPassword(trimmedId, password);
+    setSigningIn(false);
+
+    if (!result.ok) {
+      setFeedback({ tone: 'error', text: result.message });
+      return;
+    }
+
+    await refreshProfile();
+  }
+
+  async function handleMagicLinkSignIn(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     const cleaned = normalizeEmail(email);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
@@ -136,7 +172,7 @@ export function AdminAuthGuard({ children, unconfiguredFallback }: AdminAuthGuar
     setSending(true);
     const result = await sendAdminSignInLink(cleaned);
     setSending(false);
-    setFeedback(result.message);
+    setFeedback({ tone: 'success', text: result.message });
   }
 
   return (
@@ -146,10 +182,10 @@ export function AdminAuthGuard({ children, unconfiguredFallback }: AdminAuthGuar
           onDismiss={() => {
             setFeedback(null);
           }}
-          title="Sign-in link status"
-          tone="success"
+          title={feedback.tone === 'error' ? 'Sign-in failed' : 'Sign-in link status'}
+          tone={feedback.tone}
         >
-          {feedback}
+          {feedback.text}
         </Alert>
       )}
 
@@ -161,14 +197,54 @@ export function AdminAuthGuard({ children, unconfiguredFallback }: AdminAuthGuar
       >
         <div className="page-stack">
           <p className="page-lead">
-            Sign in with an authorized administrator email address. Role access is enforced on the
-            server against the admin role table; assignment mappings are never visible here.
+            Sign in with your administrator credentials or an authorized coordinator email link.
+            Role access is enforced on the server against the admin role table; assignment mappings
+            are never visible here.
           </p>
 
-          <form className="form-stack" noValidate onSubmit={(e) => void handleAdminSignIn(e)}>
+          <form className="form-stack" noValidate onSubmit={(e) => void handlePasswordSignIn(e)}>
+            <Input
+              autoComplete="username"
+              error={passwordError}
+              hint="Enter your coordinator username (e.g. iamsanta) or full administrator email."
+              label="Administrator username or email"
+              name="adminIdentifier"
+              onChange={(e) => {
+                setIdentifier(e.target.value);
+              }}
+              placeholder="iamsanta"
+              required
+              type="text"
+              value={identifier}
+            />
+            <Input
+              autoComplete="current-password"
+              label="Administrator password"
+              name="adminPassword"
+              onChange={(e) => {
+                setPassword(e.target.value);
+              }}
+              required
+              type="password"
+              value={password}
+            />
+            <div className="form-actions">
+              <Button disabled={signingIn} loading={signingIn} type="submit" variant="primary">
+                Sign in with password
+              </Button>
+              <Link className={buttonClassName({ variant: 'ghost' })} to="/">
+                Back to student home
+              </Link>
+            </div>
+          </form>
+
+          <hr style={{ border: 0, borderTop: '1px solid rgba(214, 173, 96, 0.22)' }} />
+
+          <form className="form-stack" noValidate onSubmit={(e) => void handleMagicLinkSignIn(e)}>
             <Input
               autoComplete="email"
               error={emailError}
+              hint="Prefer a single-use magic link? Enter an authorized administrator email address."
               label="Administrator email"
               name="adminEmail"
               onChange={(e) => {
@@ -180,12 +256,9 @@ export function AdminAuthGuard({ children, unconfiguredFallback }: AdminAuthGuar
               value={email}
             />
             <div className="form-actions">
-              <Button disabled={sending} loading={sending} type="submit" variant="primary">
+              <Button disabled={sending} loading={sending} type="submit" variant="secondary">
                 Send admin sign-in link
               </Button>
-              <Link className={buttonClassName({ variant: 'ghost' })} to="/">
-                Back to student home
-              </Link>
             </div>
           </form>
         </div>

@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { Button } from '../ui';
+import { MobileBottomNav } from './MobileBottomNav';
 import { SantaMessageCard } from './SantaMessageCard';
 
 export type StudentNavKey = 'home' | 'register' | 'dashboard' | 'reveal';
@@ -218,6 +219,8 @@ export function StudentShell({ children, santaMessage, activeNav, className }: S
           <p className="cc-footer-text">Christmas Child — Private Student Gift Exchange</p>
         </div>
       </footer>
+
+      <MobileBottomNav activeNav={activeNav} />
     </div>
   );
 }

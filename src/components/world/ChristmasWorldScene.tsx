@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useChristmasInteraction } from '../interactions';
 import { Button } from '../ui';
 import {
   isWebGLAvailable,
@@ -48,6 +49,7 @@ export function ChristmasWorldScene({
   className,
 }: ChristmasWorldSceneProps) {
   const stageRef = useRef<HTMLDivElement>(null);
+  const interaction = useChristmasInteraction();
   const reducedMotion = useReducedMotion();
   const isMobile = useIsMobileViewport(768);
   const isTabVisible = useDocumentVisibility();
@@ -61,6 +63,7 @@ export function ChristmasWorldScene({
 
   const isStaticMode = reducedMotion || !webglSupported || preferStatic;
   const isPaused = isStaticMode || !isTabVisible || !isInView;
+  const effectsEnabled = interaction ? interaction.effectsEnabled : true;
 
   useEffect(() => {
     setDismissedMessage(false);
@@ -127,12 +130,15 @@ export function ChristmasWorldScene({
             }
           >
             <LazyVillageCanvas
+              effectsEnabled={effectsEnabled}
               fallback={staticFallback}
               isMobile={isMobile}
               isPaused={isPaused}
               mode={mode}
               onEnvelopeDelivered={handleEnvelopeDelivered}
+              pointerRef={interaction?.pointerRef}
               replayKey={replayKey}
+              scrollRef={interaction?.scrollRef}
             />
           </Suspense>
         )}

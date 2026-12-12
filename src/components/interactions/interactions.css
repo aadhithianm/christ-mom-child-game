@@ -1,0 +1,54 @@
+/* Restrained Christmas interaction effects and surface styling */
+
+.cc-interaction-surface {
+  position: relative;
+}
+
+.cc-effects-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.cc-spark-burst {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin-left: -11px;
+  margin-top: -11px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(214, 173, 96, 0.85);
+  box-shadow: 0 0 0 3px rgba(248, 242, 231, 0.14);
+  animation: cc-spark-burst 680ms ease-out forwards;
+}
+
+.cc-spark-burst--cta {
+  border-color: var(--color-gold, #d6ad60);
+  background: radial-gradient(circle, rgba(214, 173, 96, 0.45) 0%, rgba(214, 173, 96, 0) 70%);
+}
+
+@keyframes cc-spark-burst {
+  0% {
+    opacity: 0.92;
+    transform: scale(0.35);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.85);
+  }
+}
+
+/* Twinkle ring for hover / focus-visible without relying on hover alone */
+.cc-twinkle-cta:hover,
+.cc-twinkle-cta:focus-visible {
+  box-shadow: 0 0 0 2px rgba(214, 173, 96, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-effects-layer,
+  .cc-spark-burst {
+    display: none;
+  }
+}

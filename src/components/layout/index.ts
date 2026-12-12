@@ -1,5 +1,6 @@
 import './layout.css';
 
+export { MobileBottomNav, type MobileBottomNavProps } from './MobileBottomNav';
 export { PageContainer, type PageContainerProps, type PageContainerSize } from './PageContainer';
 export {
   SantaMessageCard,
