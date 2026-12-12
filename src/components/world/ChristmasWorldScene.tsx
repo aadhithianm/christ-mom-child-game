@@ -21,6 +21,7 @@ export interface ChristmasWorldSceneProps {
   eyebrow?: string;
   className?: string;
   onGiftActivate?: () => void;
+  onSantaEasterEgg?: () => void;
 }
 
 function EnvelopeSealIcon() {
@@ -52,8 +53,10 @@ export function ChristmasWorldScene({
   eyebrow = 'Santa’s Sleigh Dispatch',
   className,
   onGiftActivate,
+  onSantaEasterEgg,
 }: ChristmasWorldSceneProps) {
   const stageRef = useRef<HTMLDivElement>(null);
+  const santaTapTimesRef = useRef<number[]>([]);
   const interaction = useChristmasInteraction();
   const reducedMotion = useReducedMotion();
   const isMobile = useIsMobileViewport(768);
@@ -62,13 +65,15 @@ export function ChristmasWorldScene({
 
   const webglSupported = useMemo(() => isWebGLAvailable(), []);
   const [preferStatic, setPreferStatic] = useState(false);
+  const [contextLost, setContextLost] = useState(false);
   const [replayKey, setReplayKey] = useState(0);
   const [delivered, setDelivered] = useState(false);
   const [canvasReady, setCanvasReady] = useState(false);
   const [dismissedMessage, setDismissedMessage] = useState(false);
 
   // Under reduced motion, compact scenes render static artwork cleanly; landing story keeps scrubbed demand WebGL
-  const isStaticMode = !webglSupported || preferStatic || (variant === 'compact' && reducedMotion);
+  const isStaticMode =
+    !webglSupported || contextLost || preferStatic || (variant === 'compact' && reducedMotion);
   const isPaused = isStaticMode || !isTabVisible || (variant === 'compact' && !isInView);
   const effectsEnabled = interaction ? interaction.effectsEnabled : true;
 
@@ -86,6 +91,22 @@ export function ChristmasWorldScene({
   const handleEnvelopeDelivered = useCallback(() => {
     setDelivered(true);
   }, []);
+
+  const handleSantaTap = useCallback(() => {
+    interaction?.requestSleighWave();
+    if (!onSantaEasterEgg) {
+      return;
+    }
+    const now = performance.now();
+    const recent = santaTapTimesRef.current.filter((t) => now - t <= 2500);
+    recent.push(now);
+    if (recent.length >= 3) {
+      santaTapTimesRef.current = [];
+      onSantaEasterEgg();
+    } else {
+      santaTapTimesRef.current = recent;
+    }
+  }, [interaction, onSantaEasterEgg]);
 
   const handleReplay = () => {
     setPreferStatic(false);
@@ -114,7 +135,7 @@ export function ChristmasWorldScene({
     setDelivered(true);
   };
 
-  const staticFallback = <VillageStaticFallback mode={mode} />;
+  const staticFallback = <VillageStaticFallback mode={mode} onSantaTap={handleSantaTap} />;
   const stageClasses = [
     variant === 'immersive' ? 'cc-world-immersive-stage' : 'cc-world-stage',
     mode === 'waiting' && variant === 'compact' ? 'cc-world-stage--waiting' : '',
@@ -174,23 +195,34 @@ export function ChristmasWorldScene({
             }
           >
             <LazyVillageCanvas
+              chimneyPuffToken={interaction?.chimneyPuffToken}
               effectsEnabled={effectsEnabled}
               fallback={staticFallback}
+              groundPuff={interaction?.groundPuff}
+              heroWindowsLit={interaction?.heroWindowsLit}
               isMobile={isMobile}
               isPaused={isPaused}
               mode={mode}
               onCanvasReady={() => {
                 setCanvasReady(true);
               }}
+              onChimneyPuff={interaction?.triggerChimneyPuff}
+              onContextLost={() => {
+                setContextLost(true);
+              }}
               onEnvelopeDelivered={handleEnvelopeDelivered}
               onGiftActivate={onGiftActivate}
+              onGroundSnowPuff={interaction?.triggerGroundSnowPuff}
+              onSkyStar={interaction?.triggerSkyStar}
               onToggleLantern={interaction?.toggleLantern}
+              onToggleWindows={interaction?.toggleHeroWindows}
               onTreeChime={interaction?.triggerTreeChime}
-              onWaveTriggered={interaction?.requestSleighWave}
+              onWaveTriggered={handleSantaTap}
               pointerRef={interaction?.pointerRef}
               reducedMotion={reducedMotion}
               replayKey={replayKey}
               scrollRef={interaction?.scrollRef}
+              skyStarToken={interaction?.skyStarToken}
               treeChimeCount={interaction?.treeChimeCount}
               variant={variant}
               warmedLanterns={interaction?.warmedLanterns}
@@ -240,9 +272,14 @@ export function ChristmasWorldScene({
         >
           <div className="cc-world-dispatch-row">
             <div className="cc-world-dispatch-body">
-              <span aria-hidden="true" className="cc-world-dispatch-icon">
+              <button
+                aria-label="Santa’s Sleigh Dispatch emblem"
+                className="cc-world-dispatch-icon"
+                onClick={handleSantaTap}
+                type="button"
+              >
                 <EnvelopeSealIcon />
-              </span>
+              </button>
               <div>
                 <p className="cc-world-dispatch-eyebrow">{eyebrow}</p>
                 <p className="cc-world-dispatch-text">{message}</p>

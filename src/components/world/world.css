@@ -131,10 +131,12 @@
   width: 2rem;
   height: 2rem;
   flex-shrink: 0;
+  padding: 0;
   border: var(--border-hairline);
   border-radius: var(--radius-sm);
   background-color: var(--color-forest);
   color: var(--color-gold);
+  cursor: pointer;
 }
 
 .cc-world-dispatch-eyebrow {
@@ -221,12 +223,14 @@
   inset: 0;
   z-index: 2;
   pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    rgba(9, 37, 29, 0.42) 0%,
-    rgba(9, 37, 29, 0.1) 42%,
-    rgba(9, 37, 29, 0.04) 100%
-  );
+  background:
+    radial-gradient(circle at 50% 45%, rgba(9, 37, 29, 0) 56%, rgba(9, 37, 29, 0.42) 100%),
+    linear-gradient(
+      90deg,
+      rgba(9, 37, 29, 0.42) 0%,
+      rgba(9, 37, 29, 0.1) 42%,
+      rgba(9, 37, 29, 0.04) 100%
+    );
 }
 
 @media (prefers-reduced-motion: reduce) {

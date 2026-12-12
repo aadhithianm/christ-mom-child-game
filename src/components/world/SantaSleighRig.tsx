@@ -7,9 +7,11 @@ import { useOptionalGlbScene } from './glbAssets';
 import { getRadialGlowTexture } from './radialGlowTexture';
 import { getScenePalette } from './scenePalette';
 import {
+  HERO_DOORSTEP_POS,
   computeGiftTimelineState,
   computeSleighProgressU,
   createStorySleighCurve,
+  rangeProgress,
 } from './scrollTimeline';
 import type { WorldSceneMode } from './VillageStaticFallback';
 
@@ -131,6 +133,8 @@ export function SantaSleighRig({
   const giftGlowRef = useRef<THREE.SpriteMaterial>(null);
   const giftHitMaterialRef = useRef<THREE.MeshBasicMaterial>(null);
   const trailRef = useRef<THREE.InstancedMesh>(null);
+  const giftSparkleRef = useRef<THREE.InstancedMesh>(null);
+  const wakeRef = useRef<THREE.InstancedMesh>(null);
   const timelineRef = useRef<gsap.core.Timeline | null>(null);
   const onDeliveredRef = useRef(onEnvelopeDelivered);
   const deliveredReportedRef = useRef(false);
@@ -168,6 +172,17 @@ export function SantaSleighRig({
   );
 
   const trailCount = isMobile ? 12 : 24;
+  const sparkleBurstCount = isMobile ? 10 : 16;
+  const wakeCount = isMobile ? 6 : 12;
+  const sparkleSeeds = useMemo(
+    () =>
+      Array.from({ length: sparkleBurstCount }, (_, i) => ({
+        angle: (i / sparkleBurstCount) * Math.PI * 2,
+        radius: 0.35 + ((i * 37) % 10) * 0.045,
+        height: 0.45 + ((i * 29) % 10) * 0.065,
+      })),
+    [sparkleBurstCount],
+  );
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const lookTarget = useMemo(() => new THREE.Vector3(), []);
   const targetSleighPos = useMemo(() => new THREE.Vector3(), []);
@@ -295,8 +310,13 @@ export function SantaSleighRig({
           }
         }
 
+        const dashSurgeX =
+          !reducedMotion && nowMs < dampState.proximityWaveUntilMs
+            ? Math.sin(((dampState.proximityWaveUntilMs - nowMs) / 1350) * Math.PI) * 0.42
+            : 0;
+
         targetSleighPos.set(
-          basePos.x + dampState.offsetX,
+          basePos.x + dampState.offsetX + dashSurgeX,
           basePos.y + dampState.offsetY + hoverBob,
           basePos.z,
         );
@@ -388,6 +408,59 @@ export function SantaSleighRig({
           }
         }
       }
+    }
+
+    // Pooled doorstep gift landing sparkle burst (0.65 -> 0.84)
+    const burstMesh = giftSparkleRef.current;
+    if (burstMesh) {
+      const sp =
+        mode === 'landing' && !reducedMotion && effectsEnabled
+          ? rangeProgress(landingProgress, 0.65, 0.19)
+          : 0;
+      const active = sp > 0 && sp < 1;
+      for (let idx = 0; idx < sparkleBurstCount; idx += 1) {
+        if (!active) {
+          dummy.scale.setScalar(0);
+        } else {
+          const seed = sparkleSeeds[idx];
+          dummy.position.set(
+            HERO_DOORSTEP_POS.x + Math.cos(seed.angle) * seed.radius * sp,
+            HERO_DOORSTEP_POS.y + seed.height * sp - sp * sp * 0.35,
+            HERO_DOORSTEP_POS.z + Math.sin(seed.angle) * seed.radius * 0.65 * sp,
+          );
+          dummy.scale.setScalar((1 - sp) * 0.042);
+        }
+        dummy.updateMatrix();
+        burstMesh.setMatrixAt(idx, dummy.matrix);
+      }
+      burstMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    // Gentle snow wake swirling beneath low sleigh pass (0.40 -> 0.62)
+    const wakeMesh = wakeRef.current;
+    if (wakeMesh) {
+      const wp =
+        mode === 'landing' && !reducedMotion && effectsEnabled
+          ? rangeProgress(landingProgress, 0.4, 0.22)
+          : 0;
+      const wakeActive = visible && wp > 0 && wp < 1;
+      const elapsed = rootState.clock.elapsedTime;
+      for (let idx = 0; idx < wakeCount; idx += 1) {
+        if (!wakeActive || !sleigh) {
+          dummy.scale.setScalar(0);
+        } else {
+          const offset = (idx / wakeCount - 0.5) * 2.2;
+          dummy.position.set(
+            sleigh.position.x + offset,
+            0.12 + Math.abs(Math.sin(elapsed * 2.4 + idx)) * 0.18,
+            sleigh.position.z + Math.cos(idx * 1.9 + elapsed) * 0.35,
+          );
+          dummy.scale.setScalar((1 - Math.abs(wp - 0.5) * 1.6) * 0.05);
+        }
+        dummy.updateMatrix();
+        wakeMesh.setMatrixAt(idx, dummy.matrix);
+      }
+      wakeMesh.instanceMatrix.needsUpdate = true;
     }
   });
 
@@ -486,6 +559,14 @@ export function SantaSleighRig({
           <>
             <ReindeerMember position={[1.82, 0.05, 0.18]} template={reindeerTemplate} />
             <ReindeerMember position={[1.82, 0.05, -0.18]} template={reindeerTemplate} />
+            {/* Moving sleigh lantern illuminating cottage roofs on desktop pass */}
+            <pointLight
+              color={palette.warmGlowHex}
+              decay={2}
+              distance={8.5}
+              intensity={1.4}
+              position={[0.45, 0.35, 0]}
+            />
           </>
         )}
       </group>
@@ -498,6 +579,18 @@ export function SantaSleighRig({
           emissive={palette.goldHex}
           emissiveIntensity={1.5}
         />
+      </instancedMesh>
+
+      {/* Pooled doorstep landing sparkle burst */}
+      <instancedMesh args={[undefined, undefined, sparkleBurstCount]} ref={giftSparkleRef}>
+        <octahedronGeometry args={[1, 0]} />
+        <meshBasicMaterial color={palette.goldHex} opacity={0.9} transparent />
+      </instancedMesh>
+
+      {/* Subtle snow wake under low sleigh pass */}
+      <instancedMesh args={[undefined, undefined, wakeCount]} ref={wakeRef}>
+        <sphereGeometry args={[1, 5, 5]} />
+        <meshBasicMaterial color={palette.ivoryHex} opacity={0.45} transparent />
       </instancedMesh>
 
       {/* Scroll-delivered Doorstep Gift with generous invisible >=44px hit proxy */}
@@ -557,7 +650,13 @@ export function SantaSleighRig({
           }}
         >
           <sphereGeometry args={[0.56, 12, 12]} />
-          <meshBasicMaterial opacity={0} ref={giftHitMaterialRef} transparent />
+          <meshBasicMaterial
+            colorWrite={false}
+            depthWrite={false}
+            opacity={0}
+            ref={giftHitMaterialRef}
+            transparent
+          />
         </mesh>
       </group>
     </>

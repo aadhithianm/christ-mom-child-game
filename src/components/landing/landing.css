@@ -1,6 +1,12 @@
 /* Full-page scroll-driven 3D landing composition and editorial Story layers */
 
-.cc-landing-page .cc-shell-header,
+.cc-landing-page .cc-shell-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background-color: rgba(9, 37, 29, 0.92);
+}
+
 .cc-landing-page .cc-shell-footer {
   position: relative;
   z-index: 4;
@@ -180,6 +186,46 @@
 .cc-play-note {
   margin: 0;
   font-size: 0.8125rem;
+  color: var(--color-ivory, #f8f2e7);
+}
+
+/* Visually hidden keyboard-first Village Actions dock revealed cleanly on focus */
+.cc-village-actions-dock {
+  position: fixed;
+  left: 1rem;
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  z-index: 6;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.cc-village-actions-dock:focus-within {
+  width: min(36rem, calc(100vw - 2rem));
+  height: auto;
+  overflow: visible;
+  clip: auto;
+  white-space: normal;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--color-gold, #d6ad60);
+  border-radius: var(--radius-md, 0.5rem);
+  background-color: rgba(9, 37, 29, 0.96);
+  box-shadow: 0 12px 32px rgba(3, 14, 11, 0.56);
+  pointer-events: auto;
+}
+
+.cc-village-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.cc-village-actions-caption {
+  margin: 0.5rem 0 0;
+  font-size: 0.78rem;
   color: var(--color-ivory, #f8f2e7);
 }
 

@@ -3,9 +3,10 @@ export type WorldSceneMode = 'landing' | 'waiting';
 export interface VillageStaticFallbackProps {
   mode: WorldSceneMode;
   className?: string;
+  onSantaTap?: () => void;
 }
 
-export function VillageStaticFallback({ mode, className }: VillageStaticFallbackProps) {
+export function VillageStaticFallback({ mode, className, onSantaTap }: VillageStaticFallbackProps) {
   const isWaiting = mode === 'waiting';
 
   return (
@@ -40,7 +41,11 @@ export function VillageStaticFallback({ mode, className }: VillageStaticFallback
         />
 
         {/* Santa sleigh & reindeer */}
-        <g transform={isWaiting ? 'translate(226 42) scale(0.72)' : 'translate(216 32)'}>
+        <g
+          onClick={onSantaTap}
+          style={onSantaTap ? { cursor: 'pointer', pointerEvents: 'auto' } : undefined}
+          transform={isWaiting ? 'translate(226 42) scale(0.72)' : 'translate(216 32)'}
+        >
           <path
             d="M4 20 C14 20 22 14 34 14 L46 14 L42 22 L12 22 Z"
             fill="#8d2638"

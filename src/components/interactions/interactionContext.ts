@@ -24,6 +24,12 @@ export interface SparkleBurstRequest {
   kind: 'snowflake' | 'cta';
 }
 
+export interface GroundPuffRequest {
+  token: number;
+  x: number;
+  z: number;
+}
+
 export interface ChristmasInteractionContextValue {
   pointerRef: RefObject<PointerTarget>;
   scrollRef: RefObject<ScrollChoreographyState>;
@@ -35,6 +41,14 @@ export interface ChristmasInteractionContextValue {
   setEffectsEnabled: (enabled: boolean) => void;
   warmedLanterns: readonly string[];
   toggleLantern: (lanternId: string) => void;
+  heroWindowsLit: boolean;
+  toggleHeroWindows: () => void;
+  chimneyPuffToken: number;
+  triggerChimneyPuff: () => void;
+  skyStarToken: number;
+  triggerSkyStar: () => void;
+  groundPuff: GroundPuffRequest;
+  triggerGroundSnowPuff: (x?: number, z?: number) => void;
   treeChimeCount: number;
   triggerTreeChime: () => void;
   sleighWaveToken: number;

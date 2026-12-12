@@ -25,9 +25,10 @@ All five `.glb` files in `public/model/` are original procedural geometry export
 | Asset ID | Component | Source & Licence | Notes |
 | --- | --- | --- | --- |
 | `starter-glb-pack` | `public/model/*.glb` | Original procedural geometry (repository-owned, `ASSET_MANIFEST.json`) | Lazy-loaded at `${BASE_URL}model/<file>.glb`; procedural fallbacks render while streaming or on failure. |
-| `village-terrain` | `src/components/world/SnowSystem.tsx` | Original procedural Three.js geometry (repository-owned) | Snowy ground plane, snow path ring, distant rolling winter hills. |
-| `village-houses` | `src/components/world/VillageEnvironment.tsx` | Procedural geometry + `christmas_cottage.glb` (repository-owned) | Hero house with animatable windows/doorstep; varied village houses. |
-| `village-pine-trees` | `src/components/world/VillageEnvironment.tsx` | Procedural `InstancedMesh` + `snow_covered_pine.glb` | Grouped forest tiers and central interactive pine. |
+| `procedural-textures` | `src/components/world/proceduralTextures.ts` | Repository-generated canvas maps (zero external files) | Tileable wood grain bump, roof shingle roughness, and cottage plaster bump |
+| `village-terrain` | `src/components/world/SnowSystem.tsx` | Original procedural Three.js geometry (repository-owned) | Snowy ground plane, stone path, snow ground glints, multi-depth snow, distant hills |
+| `village-houses` | `src/components/world/VillageHouses.tsx` | Procedural geometry + `christmas_cottage.glb` (repository-owned) | Hero house with animatable windows/doorstep; two-storey dormer house, long porch cabin, bell chapel, A-frame chalet, and GLB cottage arc using shared palette materials |
+| `village-pine-trees` | `src/components/world/VillageTrees.tsx` | Procedural `InstancedMesh` + `snow_covered_pine.glb` | Instanced multi-tier spruce/fir/sapling conifers (with per-instance tint jitter & separate snow mantles), instanced bare winter trees, and normalized GLB pines |
 | `village-lanterns` | `src/components/world/VillageEnvironment.tsx` | Original procedural Three.js geometry (repository-owned) | Pathway lanterns (`west`, `east`) with toggleable emissive warmth. |
 | `village-snowfield` | `src/components/world/SnowSystem.tsx` | Original procedural Three.js `InstancedMesh` (repository-owned) | 80 snowflakes on desktop; 36 on mobile. |
 | `santa-sleigh-rig` | `src/components/world/SantaSleighRig.tsx` | `santa_sleigh.glb` + `santa_claus.glb` + `reindeer.glb` + fallbacks | Scrubbed flight path, procedural arm wave, gold trail, doorstep gift/envelope. |
@@ -40,4 +41,4 @@ No external third-party `.glb`, `.gltf`, HDRI, or copyrighted assets are fetched
 - **Bundle isolation:** `three`, `@react-three/fiber`, `@react-three/drei`, and `gsap` are lazy-loaded via `React.lazy(() => import('./VillageCanvas'))` into an async `VillageCanvas` chunk not preloaded in `index.html`. Admin, registration, reveal, and auth routes do not mount the village canvas.
 - **Lights & draw calls:** Budget <= ~120 draw calls, strictly capped light rig (cool moonlight + doorstep/window spill + sleigh accent), `shadows={false}` on mobile.
 - **Mobile reduction (`<= 768px`):** DPR capped at `[1, 1.25]`, antialiasing disabled, reduced snowflake and reindeer counts, zero bloom or depth of field.
-- **Lifecycle pausing:** `frameloop="demand"` renders only on demand when `document.hidden`, off-screen (`compact`), or `prefers-reduced-motion` is active.
+- **Lifecycle pausing & fallback:** `frameloop="demand"` renders only on demand when `document.hidden`, off-screen (`compact`), or `prefers-reduced-motion` is active; `webglcontextlost` swaps cleanly to `VillageStaticFallback`.
