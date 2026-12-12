@@ -4,6 +4,10 @@ import {
   type AdminEmailCorrectionDeps,
 } from '../_shared/adminCore.ts';
 import { buildCorsHeaders } from '../_shared/cors.ts';
+import {
+  buildEmailChangeVerificationEmail,
+  dispatchExternalEmail,
+} from '../_shared/emailTemplates.ts';
 
 Deno.serve(async (req: Request): Promise<Response> => {
   const corsHeaders = buildCorsHeaders(req.headers.get('origin'));
@@ -112,28 +116,38 @@ Deno.serve(async (req: Request): Promise<Response> => {
     },
 
     async sendEmailVerificationLink({ newEmail, fullName, regNo, verificationUrl }) {
-      const webhookUrl = Deno.env.get('EMAIL_SEND_HOOK_URL');
-      if (webhookUrl) {
-        const res = await fetch(webhookUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            to: newEmail,
-            subject: 'Verify your updated Christmas Child email address',
+      const payload = buildEmailChangeVerificationEmail({
+        fullName,
+        regNo,
+        newEmail,
+        verificationUrl,
+      });
+      const externalResult = await dispatchExternalEmail(
+        {
+          webhookUrl: Deno.env.get('EMAIL_SEND_HOOK_URL'),
+          resendApiKey: Deno.env.get('RESEND_API_KEY'),
+          emailFrom: Deno.env.get('EMAIL_FROM'),
+        },
+        {
+          to: newEmail,
+          payload,
+          hookExtra: {
             fullName,
             regNo,
             verificationUrl,
-          }),
-        });
-        return { sent: res.ok };
+          },
+        },
+      );
+      if (externalResult) {
+        return { sent: externalResult.sent, errorMessage: externalResult.errorMessage };
       }
 
-      // Custom transactional email hook is required for unverified replacement addresses,
+      // Custom transactional email provider is required for unverified replacement addresses,
       // because auth.users.email must remain the old authoritative address until confirmed.
       return {
         sent: false,
         errorMessage:
-          'Configure EMAIL_SEND_HOOK_URL to dispatch verification links for replacement email addresses.',
+          'Configure RESEND_API_KEY or EMAIL_SEND_HOOK_URL to dispatch verification links for replacement email addresses.',
       };
     },
   };

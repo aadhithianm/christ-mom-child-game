@@ -1,3 +1,5 @@
+import { buildBrandedRevealEmail } from './emailTemplates.ts';
+
 export interface RevealEmailPayload {
   subject: string;
   text: string;
@@ -53,15 +55,6 @@ export interface RevealOrchestrationDeps {
   buildSecureRevealLink: (recipientEmail: string) => Promise<string>;
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
-
 /**
  * Builds the reveal notification email.
  * Never includes assigned child identity (name or reg no) — only a secure sign-in link.
@@ -70,31 +63,7 @@ export function buildRevealNotificationEmail(
   studentName: string,
   secureLink: string,
 ): RevealEmailPayload {
-  const safeName = studentName.trim() || 'Student';
-
-  const text = [
-    `Hello ${safeName},`,
-    '',
-    'The official Christmas Child reveal is now open!',
-    'Open the secure link below and sign in to unwrap your gift and discover your assigned Christmas Child:',
-    secureLink,
-    '',
-    'Your Christmas Mom remains a secret until the official gift exchange.',
-  ].join('\n');
-
-  const html = [
-    `<p>Hello ${escapeHtml(safeName)},</p>`,
-    '<p>The official <strong>Christmas Child</strong> reveal is now open!</p>',
-    '<p>Use your secure link below to sign in, unwrap your gift, and discover your assigned Christmas Child:</p>',
-    `<p><a href="${escapeHtml(secureLink)}">Open your Christmas Child reveal</a></p>`,
-    '<p>Your Christmas Mom remains a secret until the official gift exchange.</p>',
-  ].join('');
-
-  return {
-    subject: 'Your Christmas Child is waiting!',
-    text,
-    html,
-  };
+  return buildBrandedRevealEmail(studentName, secureLink);
 }
 
 export async function processNotificationOutboxBatch(
