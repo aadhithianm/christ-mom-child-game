@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PageContainer, StudentShell } from '../components/layout';
 import { Alert, Button, Card, StatusBadge, buttonClassName } from '../components/ui';
+import { ChristmasWorldScene } from '../components/world';
 import {
   EVENT_CONFIG_FIXTURE,
   NON_PRODUCTION_FIXTURE_NOTICE,
@@ -17,10 +18,7 @@ export function DashboardPage() {
   const [mode, setMode] = useState<DashboardPreviewMode>('waiting');
   const [signedOutNotice, setSignedOutNotice] = useState(false);
 
-  const santaMessage =
-    mode === 'waiting'
-      ? 'Your surprise is being prepared.'
-      : 'Your mission is to make someone smile.';
+  const santaMessage = mode === 'revealed' ? 'Your mission is to make someone smile.' : undefined;
 
   return (
     <StudentShell activeNav="dashboard" santaMessage={santaMessage}>
@@ -113,6 +111,14 @@ export function DashboardPage() {
                     when the backend reveal activates.
                   </p>
                 </div>
+              </Card>
+
+              <Card eyebrow="Village Square Watch" padding="md" tone="elevated">
+                <ChristmasWorldScene
+                  eyebrow="Waiting Sleigh Pass"
+                  message="Your surprise is being prepared."
+                  mode="waiting"
+                />
               </Card>
 
               <Card eyebrow="Your Registration" padding="md" tone="elevated">
